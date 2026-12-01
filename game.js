@@ -11,12 +11,12 @@
   const LANES = [102, 180, 258];
 
   const LOCATIONS = [
-    { min: 0, name: "UTTAM NAGAR", short: "UN", road: "#47485b", kerb: "#6ec6ff", grass: "#3f6350" },
-    { min: 500, name: "JANAKPURI", short: "JP", road: "#4d485d", kerb: "#ffd45a", grass: "#446c53" },
-    { min: 1000, name: "RAJOURI GARDEN", short: "RG", road: "#4b455a", kerb: "#ff9d58", grass: "#486b4c" },
-    { min: 1600, name: "KAROL BAGH", short: "KB", road: "#423e56", kerb: "#ff6b9d", grass: "#3c584e" },
-    { min: 2300, name: "CONNAUGHT PLACE", short: "CP", road: "#4f4a5e", kerb: "#f0c96b", grass: "#467351" },
-    { min: 3200, name: "INDIA GATE", short: "IG", road: "#4a4354", kerb: "#ffe38f", grass: "#4a784f" }
+    { min: 0, name: "UTTAM NAGAR", short: "UN", road: "#57556b", kerb: "#6ec6ff", grass: "#4c7d5e" },
+    { min: 500, name: "JANAKPURI", short: "JP", road: "#5c576e", kerb: "#ffd45a", grass: "#538262" },
+    { min: 1000, name: "RAJOURI GARDEN", short: "RG", road: "#5a5369", kerb: "#ff9d58", grass: "#567d59" },
+    { min: 1600, name: "KAROL BAGH", short: "KB", road: "#514d66", kerb: "#ff6b9d", grass: "#4a6c5d" },
+    { min: 2300, name: "CONNAUGHT PLACE", short: "CP", road: "#5d586e", kerb: "#f0c96b", grass: "#54825f" },
+    { min: 3200, name: "INDIA GATE", short: "IG", road: "#585063", kerb: "#ffe38f", grass: "#56875c" }
   ];
 
   const GARAGE_RIDES = [
@@ -41,7 +41,8 @@
   }
 
   let state = "menu";
-  let midnightMode = false;
+  let isNight = false;
+  let overtime = false;
   let score = 0;
   let deliveries = 0;
   let best = Math.max(Number(localStorage.getItem("samosaBest") || 0), Number(getCookie("samosaBest") || 0));
@@ -185,7 +186,7 @@
 
   function updateHud() {
     $("score").textContent = String(Math.floor(score)).padStart(6, "0");
-    $("deliveries").textContent = midnightMode ? `${deliveries} / ∞` : `${deliveries} / 5`;
+    $("deliveries").textContent = overtime ? `${deliveries} • OT` : `${deliveries}`;
     const tempEl = $("temp");
     tempEl.textContent = heat > 60 ? "HOT!" : heat > 25 ? "WARM" : "COLD!";
     tempEl.style.color = heat > 60 ? "#ffd45a" : heat > 25 ? "#ff9d58" : "#ff5c67";
@@ -199,7 +200,6 @@
     const contactRow = $("contactRow");
     const howtoBox = $("howtoBox");
     const tagRow = $("tagEntryRow");
-    const midnightBtn = $("midnightBtn");
     const challengeBox = $("challengeBox");
 
     if (mode === "menu") {
@@ -207,9 +207,9 @@
       heroImg.style.display = "block";
       heroImg.classList.remove("hidden");
       mascot.classList.add("hidden");
-      $("overlayEyebrow").textContent = "DELHI • PEAK TRAFFIC HOURS";
+      $("overlayEyebrow").textContent = "DELHI • ENDLESS RUSH HOUR";
       $("overlayTitle").innerHTML = "THE GREAT<br><em>SAMOSA RUN</em>";
-      $("overlayText").textContent = "Five hungry customers. One brave rider. Dodge Delhi traffic!";
+      $("overlayText").textContent = "Endless Delhi samosa rush! Keep your samosas hot, dodge traffic, and survive as far as you can.";
       $("startBtn").innerHTML = "START DELIVERY <span>➜</span>";
       howtoBox.classList.remove("hidden");
       challengeBox.classList.remove("hidden");
@@ -217,12 +217,11 @@
       pauseActions.classList.add("hidden");
       contactRow.classList.add("hidden");
       tagRow.classList.add("hidden");
-      midnightBtn.classList.add("hidden");
     } else if (mode === "paused") {
       heroImg.classList.add("hidden");
       mascot.classList.remove("hidden");
       mascot.textContent = "☕";
-      $("overlayEyebrow").textContent = midnightMode ? "MIDNIGHT OLD DELHI" : LOCATIONS[currentLocIndex].name;
+      $("overlayEyebrow").textContent = overtime ? "WORKING OVERTIME!" : LOCATIONS[currentLocIndex].name;
       $("overlayTitle").innerHTML = "TAKE A<br><em>CHAI BREAK</em>";
       $("overlayText").textContent = "Traffic isn't going anywhere. Resume when you're ready.";
       $("startBtn").innerHTML = "RESUME RIDE <span>▶</span>";
@@ -232,24 +231,13 @@
       pauseActions.classList.remove("hidden");
       contactRow.classList.remove("hidden");
       tagRow.classList.add("hidden");
-      midnightBtn.classList.add("hidden");
     } else {
-      const won = mode === "won";
-      if (won) {
-        heroImg.src = "/assets/img/victory-samosa.jpg";
-        heroImg.style.display = "block";
-        heroImg.classList.remove("hidden");
-        mascot.classList.add("hidden");
-      } else {
-        heroImg.classList.add("hidden");
-        mascot.classList.remove("hidden");
-        mascot.textContent = "💥";
-      }
-      $("overlayEyebrow").textContent = midnightMode ? "MIDNIGHT OLD DELHI (2X)" : `REACHED ${LOCATIONS[currentLocIndex].name}`;
-      $("overlayTitle").innerHTML = won ? "DELIVERY<br><em>DONE!</em>" : "OOPS!<br><em>SPILLED IT</em>";
-      $("overlayText").textContent = won
-        ? "Five happy customers! Ready for Midnight Old Delhi (2x Score)?"
-        : "Your samosas didn't make it. Save your rank or ride again!";
+      heroImg.classList.add("hidden");
+      mascot.classList.remove("hidden");
+      mascot.textContent = "💥";
+      $("overlayEyebrow").textContent = overtime ? "WORKING OVERTIME!" : `REACHED ${LOCATIONS[currentLocIndex].name}`;
+      $("overlayTitle").innerHTML = "OOPS!<br><em>SPILLED IT</em>";
+      $("overlayText").textContent = `Delivered ${deliveries} hot orders! Save your rank or ride again!`;
       $("startBtn").innerHTML = "RIDE AGAIN <span>➜</span>";
       howtoBox.classList.add("hidden");
       challengeBox.classList.add("hidden");
@@ -259,37 +247,32 @@
       tagRow.classList.remove("hidden");
       $("saveScoreBtn").disabled = false;
       $("saveScoreBtn").textContent = "SAVE RANK";
-      midnightBtn.classList.toggle("hidden", !won);
     }
   }
 
-  function start(isMidnight = false) {
+  function start() {
     ensureAudio();
     clearToast();
-    midnightMode = isMidnight;
-    if (!isMidnight) {
-      score = 0;
-      deliveries = 0;
-      heat = 100;
-      elapsed = 0;
-      nextDeliveryAt = 12;
-      currentLocIndex = 0;
-      pickChallenge();
-    } else {
-      heat = 100;
-      nextDeliveryAt = elapsed + 14;
-    }
+    isNight = false;
+    overtime = false;
+    score = 0;
+    deliveries = 0;
+    heat = 100;
+    elapsed = 0;
+    nextDeliveryAt = 12;
+    currentLocIndex = 0;
+    pickChallenge();
     boostMeter = 100;
     hornCooldown = 0;
     honkRing = 0;
     combo = 1;
     comboTimer = 0;
-    curSpeed = isMidnight ? 320 : 240;
+    curSpeed = 240;
     roadOffset = 0;
     spawnTimer = 0.55;
     itemTimer = 1.5;
     eventTimer = 12;
-    weather = isMidnight ? "fog" : "clear";
+    weather = "clear";
     obstacles = [];
     items = [];
     particles = [];
@@ -317,7 +300,6 @@
       Audio.setState(true, false);
       Audio.playRandomDelhiHorn(0.65);
     }
-    if (isMidnight) toast("MIDNIGHT OLD DELHI • 2X SCORE!");
   }
 
   function finish(won = false) {
@@ -593,10 +575,9 @@
     $("saveScoreBtn").textContent = "SAVED ✓";
   });
 
-  $("startBtn").addEventListener("click", () => (state === "paused" ? pause() : start(false)));
-  $("midnightBtn").addEventListener("click", () => start(true));
+  $("startBtn").addEventListener("click", () => (state === "paused" ? pause() : start()));
   $("pauseBtn").addEventListener("click", pause);
-  $("restartBtn").addEventListener("click", () => start(false));
+  $("restartBtn").addEventListener("click", () => start());
 
   function openHelp() {
     clearToast();
@@ -605,6 +586,7 @@
     $("helpOverlay").classList.remove("hidden");
   }
   $("helpBtn").addEventListener("click", openHelp);
+  $("menuHelpBtn").addEventListener("click", openHelp);
   $("pauseHelpBtn").addEventListener("click", openHelp);
   $("closeHelpBtn").addEventListener("click", () => $("helpOverlay").classList.add("hidden"));
 
@@ -767,17 +749,30 @@
     if (honkRing > 0) honkRing = Math.max(0, honkRing - dt);
 
     const scoreSpeedBonus = Math.min(310, score * 0.085);
-    const baseSpeed = (midnightMode ? 290 : 240) + scoreSpeedBonus;
+    const baseSpeed = 240 + scoreSpeedBonus;
 
-    const newLoc = getLocationForScore(score);
-    if (newLoc !== currentLocIndex) {
-      currentLocIndex = newLoc;
-      if (!midnightMode) {
+    // 1500-point Day / Night cycle
+    const nextNight = Math.floor(score / 1500) % 2 === 1;
+    if (nextNight !== isNight) {
+      isNight = nextNight;
+      toast(isNight ? "🌙 NIGHT MODE!" : "☀️ DAY MODE!");
+      addPopup(W / 2, 160, isNight ? "NIGHT SHIFT" : "DAY SHIFT", isNight ? "#c084fc" : "#ffd45a");
+    }
+
+    if (!overtime && score >= 4000) {
+      overtime = true;
+      toast("WORKING OVERTIME!");
+      addPopup(W / 2, 185, "OVERTIME BONUS!", "#7ee0b5");
+      if (Audio) Audio.playDeliver();
+    } else if (!overtime) {
+      const newLoc = getLocationForScore(score);
+      if (newLoc !== currentLocIndex) {
+        currentLocIndex = newLoc;
         toast(`ENTERING ${LOCATIONS[currentLocIndex].name}!`);
         addPopup(W / 2, 180, LOCATIONS[currentLocIndex].name, "#7ee0b5");
         weather = currentLocIndex === 2 ? "rain" : currentLocIndex >= 4 ? "fog" : "clear";
+        if (Audio) Audio.playDeliver();
       }
-      if (Audio) Audio.playDeliver();
     }
 
     if (!challengeDone && activeChallenge.id === "rajouri" && score >= 1000) {
@@ -810,7 +805,7 @@
     curSpeed += (baseSpeed * speedMult - curSpeed) * Math.min(1, dt * 12);
     if (Audio) Audio.updateEngine((curSpeed - 180) / 400, isBoosting);
 
-    const mult = midnightMode ? 2 : 1;
+    const mult = isNight ? 2 : 1;
     score += dt * (isBoosting ? 7 : 3) * (1 + (combo - 1) * 0.15) * mult;
     roadOffset = (roadOffset + curSpeed * dt) % 80;
     heat = Math.max(0, heat - dt * (isBoosting ? 0.65 : 1.05));
@@ -832,7 +827,7 @@
       }
     }
 
-    if ((midnightMode || deliveries < 5) && !dropoff && elapsed >= nextDeliveryAt) {
+    if (!dropoff && elapsed >= nextDeliveryAt) {
       dropoff = { y: -70, delivered: false, customer: pick(["🙋", "🙋‍♀️", "🧔", "👵"]) };
     }
     if (dropoff) {
@@ -856,10 +851,6 @@
           if (challengeProgress >= activeChallenge.target) completeChallenge();
         }
         if (Audio) Audio.playDeliver();
-        if (!midnightMode && deliveries >= 5) {
-          finish(true);
-          return;
-        }
       }
       if (dropoff.y > H + 80) dropoff = null;
     }
@@ -1020,9 +1011,9 @@
   // --- GRAPHICS & RENDERING ---
   function drawRoad() {
     const loc = LOCATIONS[currentLocIndex];
-    ctx.fillStyle = midnightMode ? "#1c222d" : loc.grass;
+    ctx.fillStyle = isNight ? "#1c222d" : loc.grass;
     ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = midnightMode ? "#262038" : "#3c354c";
+    ctx.fillStyle = isNight ? "#262038" : "#3c354c";
     ctx.fillRect(24, 0, 12, H);
     ctx.fillRect(324, 0, 12, H);
 
@@ -1034,7 +1025,7 @@
 
     ctx.fillStyle = "#2b283a";
     ctx.fillRect(36, 0, 288, H);
-    ctx.fillStyle = midnightMode ? "#241f35" : loc.road;
+    ctx.fillStyle = isNight ? "#241f35" : loc.road;
     ctx.fillRect(42, 0, 276, H);
 
     ctx.fillStyle = "rgba(255,255,255,0.035)";
@@ -1044,7 +1035,7 @@
       ctx.fillRect(284, y + 22, 4, 4);
     }
 
-    ctx.fillStyle = midnightMode ? "#a855f7" : loc.kerb;
+    ctx.fillStyle = isNight ? "#a855f7" : loc.kerb;
     ctx.fillRect(35, 0, 5, H);
     ctx.fillRect(320, 0, 5, H);
 
@@ -1060,7 +1051,7 @@
         const sx = b.side === "left" ? 1 : 335;
         ctx.fillStyle = "#4b362b";
         ctx.fillRect(sx, b.y - 16, 24, 30);
-        ctx.fillStyle = midnightMode ? "#ff007f" : b.awning;
+        ctx.fillStyle = isNight ? "#ff007f" : b.awning;
         ctx.fillRect(sx, b.y - 18, 24, 8);
         ctx.fillStyle = "#fff0c9";
         ctx.fillRect(sx + 2, b.y - 18, 5, 8);
@@ -1071,18 +1062,18 @@
         ctx.beginPath();
         ctx.arc(tx + 2, b.y + 4, 13, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = midnightMode ? "#1c382c" : "#2b593c";
+        ctx.fillStyle = isNight ? "#1c382c" : "#2b593c";
         ctx.beginPath();
         ctx.arc(tx, b.y, 12, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = midnightMode ? "#2d5a44" : "#53915a";
+        ctx.fillStyle = isNight ? "#2d5a44" : "#53915a";
         ctx.beginPath();
         ctx.arc(tx - 2, b.y - 3, 8, 0, Math.PI * 2);
         ctx.fill();
       } else {
         const lx = b.side === "left" ? 30 : 330;
         const glowX = b.side === "left" ? 56 : 304;
-        ctx.fillStyle = midnightMode ? "rgba(168, 85, 247, 0.14)" : "rgba(255, 224, 130, 0.08)";
+        ctx.fillStyle = isNight ? "rgba(168, 85, 247, 0.16)" : "rgba(255, 224, 130, 0.08)";
         ctx.beginPath();
         ctx.arc(glowX, b.y, 26, 0, Math.PI * 2);
         ctx.fill();
@@ -1190,9 +1181,9 @@
     const sy = 1 - player.squash * 0.2;
     ctx.scale(sx, sy);
 
-    const beamLen = midnightMode ? -160 : -115;
+    const beamLen = isNight ? -160 : -115;
     const grad = ctx.createLinearGradient(0, -24, 0, beamLen);
-    grad.addColorStop(0, midnightMode ? "rgba(255, 245, 180, 0.52)" : "rgba(255, 238, 168, 0.34)");
+    grad.addColorStop(0, isNight ? "rgba(255, 245, 180, 0.52)" : "rgba(255, 238, 168, 0.28)");
     grad.addColorStop(1, "rgba(255, 238, 168, 0)");
     ctx.fillStyle = grad;
     ctx.beginPath();
@@ -1334,8 +1325,8 @@
         ctx.lineTo(r.x - 4, r.y + r.l);
         ctx.stroke();
       }
-    } else if (weather === "fog" || midnightMode) {
-      ctx.fillStyle = midnightMode ? "rgba(16, 12, 28, 0.25)" : "rgba(210, 220, 235, 0.14)";
+    } else if (weather === "fog" || isNight) {
+      ctx.fillStyle = isNight ? "rgba(14, 10, 26, 0.24)" : "rgba(210, 220, 235, 0.14)";
       ctx.fillRect(0, 38, W, H - 38);
     }
   }
@@ -1344,10 +1335,11 @@
     const loc = LOCATIONS[currentLocIndex];
     ctx.fillStyle = "#171426";
     ctx.fillRect(0, 0, W, 38);
-    ctx.fillStyle = midnightMode ? "#c084fc" : loc.kerb;
+    ctx.fillStyle = overtime ? "#7ee0b5" : isNight ? "#c084fc" : loc.kerb;
     ctx.font = "bold 9px monospace";
     ctx.textAlign = "center";
-    ctx.fillText(midnightMode ? `MIDNIGHT OLD DELHI • 2X (${Math.floor(score)}m)` : `${loc.name} (${Math.floor(score)}m)`, W / 2, 14);
+    const modeTag = isNight ? "🌙 2X" : "☀️";
+    ctx.fillText(overtime ? `WORKING OVERTIME! ${modeTag} (${Math.floor(score)}m)` : `${loc.name} ${modeTag} (${Math.floor(score)}m)`, W / 2, 14);
 
     const mapX = 24;
     const mapW = W - 48;

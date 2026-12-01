@@ -19,7 +19,7 @@
     </header>
     <div class="hud">
       <div><small>SCORE</small><strong id="score">000000</strong></div>
-      <div><small>DELIVERIES</small><strong id="deliveries">0 / 5</strong></div>
+      <div><small>DELIVERIES</small><strong id="deliveries">0</strong></div>
       <div><small>SAMOSA TEMP</small><strong id="temp">HOT!</strong></div>
     </div>
     <section class="game-wrap" aria-label="Game">
@@ -32,19 +32,21 @@
           <div class="mascot hidden" id="overlayMascot">🛵</div>
           <p class="eyebrow" id="overlayEyebrow">DELHI • PEAK TRAFFIC HOURS</p>
           <h1 id="overlayTitle">THE GREAT<br><em>SAMOSA RUN</em></h1>
-          <p id="overlayText">Five hungry customers. One brave delivery rider. A whole city standing in your way.</p>
+          <p id="overlayText">Endless Delhi samosa rush! Keep your samosas hot, dodge traffic, and survive as far as you can.</p>
           <div id="challengeBox" class="challenge-pill">🎯 <span id="challengeText">MISSION: GET 3 CLOSE CALLS</span></div>
           <div id="howtoBox" class="howto">
-            <span>◀ ▶</span> STEER • <span>🔥</span> BOOST • <span>📢</span> HONK<br>
-            <small>UTTAM NAGAR → JANAKPURI → RAJOURI → KAROL BAGH → CP → INDIA GATE</small>
+            HOW TO PLAY:<br>
+            <span>◀ ▶</span> STEER (A/D • SWIPE) • <span>🔥</span> BOOST (W/SPACE)<br>
+            <span>📢</span> HONK (H) • <span>▼</span> BRAKE (S)<br>
+            <small>DAY &lt;1500 • NIGHT 1500-3000 • 4000+ OVERTIME!</small>
           </div>
           <div id="tagEntryRow" class="tag-row hidden">
             <input id="tagInput" class="tag-input" maxlength="3" placeholder="DEL" aria-label="3-letter arcade tag">
             <button id="saveScoreBtn" class="sub-btn">SAVE RANK</button>
           </div>
           <button id="startBtn" class="start-btn">START DELIVERY <span>➜</span></button>
-          <button id="midnightBtn" class="start-btn midnight-btn hidden">🌙 MIDNIGHT OLD DELHI (2X) <span>➜</span></button>
           <div id="menuActions" class="sub-actions">
+            <button id="menuHelpBtn" class="sub-btn">? HOW TO PLAY</button>
             <button id="garageBtn" class="sub-btn">🛵 GARAGE (<b id="samosaBankHud">0</b>▲)</button>
             <button id="ranksBtn" class="sub-btn">🏆 RANKS</button>
           </div>
