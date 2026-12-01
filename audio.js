@@ -577,6 +577,45 @@
       });
     }
 
+    playHonk() {
+      if (!this.ac || !this.sfxEnabled) return;
+      this._hornAutoPeep(1.0);
+    }
+
+    playSiren() {
+      if (!this.ac || !this.sfxEnabled) return;
+      const t = this.ac.currentTime;
+      const o = this.ac.createOscillator();
+      const g = this.ac.createGain();
+      o.type = "sawtooth";
+      o.frequency.setValueAtTime(620, t);
+      o.frequency.linearRampToValueAtTime(920, t + 0.18);
+      o.frequency.linearRampToValueAtTime(620, t + 0.36);
+      g.gain.setValueAtTime(0.09, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.38);
+      o.connect(g);
+      g.connect(this.sfxGain);
+      o.start(t);
+      o.stop(t + 0.4);
+    }
+
+    playShield() {
+      if (!this.ac || !this.sfxEnabled) return;
+      const t = this.ac.currentTime;
+      [440, 554, 659].forEach((f, i) => {
+        const o = this.ac.createOscillator();
+        const g = this.ac.createGain();
+        o.type = "sine";
+        o.frequency.setValueAtTime(f, t + i * 0.05);
+        g.gain.setValueAtTime(0.13, t + i * 0.05);
+        g.gain.exponentialRampToValueAtTime(0.001, t + i * 0.05 + 0.14);
+        o.connect(g);
+        g.connect(this.sfxGain);
+        o.start(t + i * 0.05);
+        o.stop(t + i * 0.05 + 0.15);
+      });
+    }
+
     playCrash() {
       if (!this.ac || !this.sfxEnabled) return;
       const t = this.ac.currentTime;

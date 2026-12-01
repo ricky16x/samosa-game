@@ -2,7 +2,8 @@
 :root{color-scheme:dark;--ink:#171426;--cream:#fff0c9;--orange:#ff793f;--yellow:#ffd45a;--mint:#7ee0b5}
 *{box-sizing:border-box}html,body{margin:0;height:100%;background:#100e1b;color:var(--cream);font-family:"Space Mono",monospace;overscroll-behavior:none;overflow:hidden}
 body{display:flex;justify-content:center;align-items:stretch;padding:0;touch-action:none}
-button,a{font:inherit;color:inherit;cursor:pointer;text-decoration:none}
+button,a,input{font:inherit;color:inherit;text-decoration:none}
+button,a{cursor:pointer}
 .hidden{display:none !important}
 .shell{width:min(100%,460px);height:100dvh;margin:0 auto;display:flex;flex-direction:column;gap:6px;padding:6px 8px env(safe-area-inset-bottom,6px)}
 .topbar{height:38px;flex-shrink:0;display:flex;justify-content:space-between;align-items:center;padding:0 2px}
@@ -14,30 +15,42 @@ button,a{font:inherit;color:inherit;cursor:pointer;text-decoration:none}
 .game-wrap{position:relative;flex:1;min-height:0;width:100%;border:3px solid #4b3b55;border-radius:12px;overflow:hidden;background:#171426;box-shadow:0 8px 0 #090812,0 18px 40px #0008;display:flex;justify-content:center;align-items:center}
 canvas#game{display:block;max-width:100%;max-height:100%;width:auto;height:100%;aspect-ratio:360/640;image-rendering:pixelated;touch-action:none}
 .pause-btn{position:absolute;z-index:4;right:8px;top:44px;width:32px;height:32px;padding:0;font-size:14px}
-.overlay{position:absolute;inset:0;z-index:6;display:flex;align-items:center;justify-content:center;padding:12px;background:#100e1bd9;backdrop-filter:blur(2px);overflow-y:auto}
-.panel{width:100%;max-width:324px;text-align:center;background:#211b32;border:3px solid #826078;box-shadow:7px 7px 0 #0b0912;padding:16px 14px 14px}
-.mascot{font-size:38px;filter:drop-shadow(3px 3px 0 #090812);margin-bottom:6px}.eyebrow{font-size:9px;color:var(--mint);letter-spacing:1px;margin:0}
-h1,h2{font:16px/1.6 "Press Start 2P",monospace;color:var(--cream);margin:10px 0}h1 em,h2 em{font-style:normal;color:var(--yellow)}h2{font-size:14px}
-#overlayText,.contact-desc{font-size:11px;line-height:1.6;color:#d4c5d1;margin:8px 0}
-.howto{font:9px/2 "Press Start 2P",monospace;color:var(--yellow);margin:12px 0}.howto span{color:var(--orange)}.howto small{display:block;margin-top:4px;font:8px/1.45 "Space Mono",monospace;color:#c4adbd}
-.start-btn{width:100%;border:0;border-bottom:5px solid #b94b28;border-radius:7px;background:var(--orange);padding:13px 8px;color:#211329;font:11px "Press Start 2P",monospace;box-shadow:0 4px 0 #100e1b}
-.start-btn:active{transform:translateY(3px);border-bottom-width:2px}.start-btn span{font-size:15px}
-.sub-actions{display:flex;gap:8px;margin-top:10px}
-.sub-btn{flex:1;border:1px solid #66516d;border-bottom:3px solid #49384f;border-radius:7px;background:#2d2440;padding:9px 6px;font:9px "Press Start 2P",monospace;color:var(--cream);text-align:center}
+.overlay{position:absolute;inset:0;z-index:6;display:flex;align-items:center;justify-content:center;padding:10px;background:#100e1bd9;backdrop-filter:blur(2px);overflow-y:auto}
+.panel{width:100%;max-width:326px;text-align:center;background:#211b32;border:3px solid #826078;box-shadow:7px 7px 0 #0b0912;padding:14px 12px 12px}
+.hero-img{width:100%;max-height:112px;object-fit:cover;border-radius:7px;border:2px solid #66516d;margin-bottom:8px;image-rendering:pixelated}
+.mascot{font-size:36px;filter:drop-shadow(3px 3px 0 #090812);margin-bottom:6px}.eyebrow{font-size:9px;color:var(--mint);letter-spacing:1px;margin:0}
+h1,h2{font:15px/1.5 "Press Start 2P",monospace;color:var(--cream);margin:8px 0}h1 em,h2 em{font-style:normal;color:var(--yellow)}h2{font-size:13px}
+#overlayText,.contact-desc{font-size:10px;line-height:1.55;color:#d4c5d1;margin:6px 0}
+.challenge-pill{background:#18242b;border:1px solid #498d7e;border-radius:6px;padding:5px 8px;font:8px/1.4 "Space Mono",monospace;color:var(--mint);margin:8px 0}
+.howto{font:8px/1.9 "Press Start 2P",monospace;color:var(--yellow);margin:10px 0}.howto span{color:var(--orange)}.howto small{display:block;margin-top:3px;font:8px/1.4 "Space Mono",monospace;color:#c4adbd}
+.start-btn{width:100%;border:0;border-bottom:5px solid #b94b28;border-radius:7px;background:var(--orange);padding:12px 8px;color:#211329;font:10px "Press Start 2P",monospace;box-shadow:0 4px 0 #100e1b}
+.start-btn:active{transform:translateY(3px);border-bottom-width:2px}.start-btn span{font-size:14px}
+.midnight-btn{margin-top:8px;background:#7c3aed;border-bottom-color:#4c1d95;color:#fff0c9}
+.sub-actions{display:flex;gap:8px;margin-top:8px}
+.sub-btn{flex:1;border:1px solid #66516d;border-bottom:3px solid #49384f;border-radius:7px;background:#2d2440;padding:8px 6px;font:8px "Press Start 2P",monospace;color:var(--cream);text-align:center}
 .sub-btn:active{transform:translateY(2px)}
-.contact-row{margin-top:10px}
-.contact-btn{width:100%;border:1px dashed #7ee0b5;border-radius:7px;background:#19272b;padding:9px;font:9px "Press Start 2P",monospace;color:var(--mint)}
+.tag-row{display:flex;gap:6px;margin:8px 0}.tag-input{width:76px;text-align:center;text-transform:uppercase;background:#141022;border:2px solid #756078;border-radius:7px;font:11px "Press Start 2P",monospace;color:var(--yellow);padding:6px}
+.contact-row{margin-top:8px}
+.contact-btn{width:100%;border:1px dashed #7ee0b5;border-radius:7px;background:#19272b;padding:8px;font:8px "Press Start 2P",monospace;color:var(--mint)}
 .contact-btn:hover{background:#21353b}
-.help-list{text-align:left;font-size:10px;line-height:1.5;color:#d4c5d1;margin:8px 0 12px;max-height:310px;overflow-y:auto;padding-right:2px}
+.help-list{text-align:left;font-size:10px;line-height:1.45;color:#d4c5d1;margin:8px 0 10px;max-height:290px;overflow-y:auto;padding-right:2px}
 .help-list p{margin:0 0 6px}.help-list b{color:var(--yellow)}.help-list code{background:#141022;padding:1px 4px;border-radius:3px;color:var(--mint)}
 .legend-title{font:8px "Press Start 2P",monospace;color:var(--mint);margin:8px 0 5px;letter-spacing:1px}
 .legend-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px}
 .legend-item{display:flex;align-items:center;gap:6px;background:#171326;border:1px solid #433452;border-radius:6px;padding:4px 5px;font-size:9px;line-height:1.25}
 .legend-icon{width:26px;height:26px;flex-shrink:0;image-rendering:pixelated}
-.contact-links{display:flex;gap:8px;margin-top:12px}.link-btn{display:flex;align-items:center;justify-content:center}
-.best{font-size:9px;color:#b8a9bb;margin:12px 0 0}.best b{color:var(--yellow)}
-.controls{display:flex;align-items:center;justify-content:space-between;gap:10px}.drive-btn{flex:1;height:58px;border:2px solid #66516d;border-bottom:6px solid #49384f;border-radius:12px;background:#29223c;color:var(--yellow);font-size:24px;touch-action:none;user-select:none;-webkit-user-select:none;transition:transform .05s,background .08s}.drive-btn:active,.drive-btn.active{background:#463451;transform:translateY(3px);border-bottom-width:3px}
-.boost-btn{flex:1.15;display:flex;align-items:center;justify-content:center;gap:6px;border-color:#8a4932;border-bottom-color:#5e2d1d;background:#36202b;color:var(--orange);font-size:18px}.boost-btn span{font:9px "Press Start 2P",monospace;color:var(--cream)}.boost-btn:active,.boost-btn.active{background:#5c2d25;border-color:#ff793f}
-footer{display:flex;justify-content:space-between;color:#77677f;font-size:8px;padding:2px 4px}
+.garage-list,.ranks-list{display:flex;flex-direction:column;gap:6px;margin:10px 0;max-height:250px;overflow-y:auto;text-align:left}
+.garage-card{display:flex;justify-content:space-between;align-items:center;background:#171326;border:1px solid #55445f;border-radius:8px;padding:8px}
+.garage-card.equipped{border-color:var(--mint);background:#182629}
+.garage-card strong{display:block;font:9px "Press Start 2P",monospace;color:var(--yellow)}
+.garage-card small{display:block;font-size:9px;color:#c4adbd;margin-top:4px}
+.rank-row{display:flex;justify-content:space-between;background:#171326;border:1px solid #433452;border-radius:6px;padding:6px 8px;font-size:10px}
+.rank-row b{color:var(--yellow)}
+.contact-links{display:flex;gap:8px;margin-top:10px}.link-btn{display:flex;align-items:center;justify-content:center}
+.best{font-size:9px;color:#b8a9bb;margin:10px 0 0}.best b{color:var(--yellow)}
+.controls{flex-shrink:0;display:flex;align-items:center;justify-content:space-between;gap:8px}.drive-btn{flex:1;height:52px;border:2px solid #66516d;border-bottom:5px solid #49384f;border-radius:12px;background:#29223c;color:var(--yellow);font-size:22px;touch-action:none;user-select:none;-webkit-user-select:none;transition:transform .05s,background .08s}.drive-btn:active,.drive-btn.active{background:#463451;transform:translateY(3px);border-bottom-width:2px}
+.horn-btn{flex:0.7;font-size:18px;border-color:#5a6b82;background:#202b3c}
+.boost-btn{flex:1.15;display:flex;align-items:center;justify-content:center;gap:5px;border-color:#8a4932;border-bottom-color:#5e2d1d;background:#36202b;color:var(--orange);font-size:17px}.boost-btn span{font:8px "Press Start 2P",monospace;color:var(--cream)}.boost-btn:active,.boost-btn.active{background:#5c2d25;border-color:#ff793f}
+footer{flex-shrink:0;display:flex;justify-content:space-between;color:#77677f;font-size:8px;padding:2px 4px}
 .toast{position:absolute;z-index:4;top:40%;left:50%;transform:translate(-50%,-50%);background:#171426ee;border:2px solid var(--yellow);padding:8px 12px;font:9px "Press Start 2P",monospace;color:var(--yellow);white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .12s,transform .12s}.toast.show{opacity:1;transform:translate(-50%,-56%)}
-@media(min-height:850px){.shell{gap:14px}.controls{margin-top:4px}}
+@media(min-height:850px){.shell{gap:10px}}

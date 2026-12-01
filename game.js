@@ -10,17 +10,27 @@
   const H = 640;
   const LANES = [102, 180, 258];
 
-  // Geographically believable West -> Central Delhi route
   const LOCATIONS = [
-    { min: 0, max: 500, name: "UTTAM NAGAR", short: "UN", road: "#47485b", kerb: "#6ec6ff", grass: "#3f6350" },
-    { min: 500, max: 1000, name: "JANAKPURI", short: "JP", road: "#4d485d", kerb: "#ffd45a", grass: "#446c53" },
-    { min: 1000, max: 1600, name: "RAJOURI GARDEN", short: "RG", road: "#4b455a", kerb: "#ff9d58", grass: "#486b4c" },
-    { min: 1600, max: 2300, name: "KAROL BAGH", short: "KB", road: "#423e56", kerb: "#ff6b9d", grass: "#3c584e" },
-    { min: 2300, max: 3200, name: "CONNAUGHT PLACE", short: "CP", road: "#4f4a5e", kerb: "#f0c96b", grass: "#467351" },
-    { min: 3200, max: 5000, name: "INDIA GATE", short: "IG", road: "#4a4354", kerb: "#ffe38f", grass: "#4a784f" }
+    { min: 0, name: "UTTAM NAGAR", short: "UN", road: "#47485b", kerb: "#6ec6ff", grass: "#3f6350" },
+    { min: 500, name: "JANAKPURI", short: "JP", road: "#4d485d", kerb: "#ffd45a", grass: "#446c53" },
+    { min: 1000, name: "RAJOURI GARDEN", short: "RG", road: "#4b455a", kerb: "#ff9d58", grass: "#486b4c" },
+    { min: 1600, name: "KAROL BAGH", short: "KB", road: "#423e56", kerb: "#ff6b9d", grass: "#3c584e" },
+    { min: 2300, name: "CONNAUGHT PLACE", short: "CP", road: "#4f4a5e", kerb: "#f0c96b", grass: "#467351" },
+    { min: 3200, name: "INDIA GATE", short: "IG", road: "#4a4354", kerb: "#ffe38f", grass: "#4a784f" }
   ];
 
-  // Cookie + localStorage persistence
+  const GARAGE_RIDES = [
+    { id: "chetak", name: "CHETAK CLASSIC", desc: "Balanced Delhi legend", cost: 0 },
+    { id: "rocket", name: "DELIVERY ROCKET", desc: "+35% faster boost recharge", cost: 25 },
+    { id: "auto", name: "YELLOW-GREEN AUTO", desc: "Starts with Lassi Shield", cost: 50 }
+  ];
+
+  const CHALLENGES = [
+    { id: "closeCalls", label: "GET 3 CLOSE CALLS", target: 3 },
+    { id: "curbside", label: "DELIVER 2 CURBSIDE ORDERS", target: 2 },
+    { id: "rajouri", label: "REACH RAJOURI GARDEN (1000)", target: 1000 }
+  ];
+
   function setCookie(name, value, days = 365) {
     const exp = new Date(Date.now() + days * 864e5).toUTCString();
     document.cookie = `${name}=${encodeURIComponent(value)}; expires=${exp}; path=/; SameSite=Lax`;
@@ -31,26 +41,21 @@
   }
 
   let state = "menu";
+  let midnightMode = false;
   let score = 0;
   let deliveries = 0;
-  let best = Math.max(
-    Number(localStorage.getItem("samosaBest") || 0),
-    Number(getCookie("samosaBest") || 0)
-  );
+  let best = Math.max(Number(localStorage.getItem("samosaBest") || 0), Number(getCookie("samosaBest") || 0));
+  let samosaBank = Math.max(Number(localStorage.getItem("samosaBank") || 0), Number(getCookie("samosaBank") || 0));
+  let unlockedRides = JSON.parse(localStorage.getItem("samosaUnlocked") || '["chetak"]');
+  let equippedRide = localStorage.getItem("samosaRide") || "chetak";
+  let localRanks = JSON.parse(localStorage.getItem("samosaRanks") || "[]");
+
   $("best").textContent = String(best).padStart(6, "0");
+  $("samosaBankHud").textContent = samosaBank;
 
   let player = {
-    lane: 1,
-    x: LANES[1],
-    y: 522,
-    vx: 0,
-    tilt: 0,
-    squash: 0,
-    invuln: 0,
-    mirchi: 0,
-    vehicle: "scooter",
-    vehicleDist: 0,
-    slip: 0
+    lane: 1, x: LANES[1], y: 522, vx: 0, tilt: 0, squash: 0,
+    invuln: 0, mirchi: 0, shield: false, vehicle: "scooter", vehicleDist: 0, slip: 0
   };
 
   let obstacles = [];
@@ -58,6 +63,7 @@
   let particles = [];
   let popups = [];
   let bystanders = [];
+  let rainDrops = [];
   let dropoff = null;
 
   let roadOffset = 0;
@@ -69,11 +75,18 @@
   let nextDeliveryAt = 12;
   let heat = 100;
   let boostMeter = 100;
+  let hornCooldown = 0;
+  let honkRing = 0;
   let combo = 1;
   let comboTimer = 0;
   let toastTimer = 0;
   let shake = 0;
   let currentLocIndex = 0;
+  let weather = "clear"; // clear | rain | fog
+
+  let activeChallenge = CHALLENGES[0];
+  let challengeProgress = 0;
+  let challengeDone = false;
 
   let queuedMove = 0;
   let boostHeld = false;
@@ -85,6 +98,10 @@
   const rand = (a, b) => Math.random() * (b - a) + a;
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+  function haptic(pattern) {
+    try { if (navigator.vibrate) navigator.vibrate(pattern); } catch (e) {}
+  }
 
   function ensureAudio() {
     if (Audio) Audio.init();
@@ -112,14 +129,8 @@
     for (let i = 0; i < count; i++) {
       if (particles.length >= 70) particles.shift();
       particles.push({
-        x,
-        y,
-        vx: rand(-spreadX, spreadX),
-        vy: rand(minVy, maxVy),
-        size: rand(3, 5),
-        life: rand(0.25, 0.55),
-        maxLife: 0.55,
-        color
+        x, y, vx: rand(-spreadX, spreadX), vy: rand(minVy, maxVy),
+        size: rand(3, 5), life: rand(0.25, 0.55), maxLife: 0.55, color
       });
     }
   }
@@ -140,8 +151,30 @@
         prop: i % 3 === 0 ? "stall" : i % 3 === 1 ? "tree" : "lamp"
       });
     }
+    rainDrops = Array.from({ length: 28 }, () => ({ x: rand(0, W), y: rand(0, H), l: rand(10, 18) }));
   }
   initBystanders();
+
+  function pickChallenge() {
+    activeChallenge = pick(CHALLENGES);
+    challengeProgress = 0;
+    challengeDone = false;
+    $("challengeText").textContent = `MISSION: ${activeChallenge.label}`;
+  }
+  pickChallenge();
+
+  function saveBank() {
+    localStorage.setItem("samosaBank", samosaBank);
+    setCookie("samosaBank", samosaBank, 365);
+    $("samosaBankHud").textContent = samosaBank;
+  }
+
+  function saveBestScore(finalScore) {
+    best = Math.max(best, Math.floor(finalScore));
+    localStorage.setItem("samosaBest", best);
+    setCookie("samosaBest", best, 365);
+    $("best").textContent = String(best).padStart(6, "0");
+  }
 
   function getLocationForScore(sc) {
     for (let i = LOCATIONS.length - 1; i >= 0; i--) {
@@ -152,72 +185,111 @@
 
   function updateHud() {
     $("score").textContent = String(Math.floor(score)).padStart(6, "0");
-    $("deliveries").textContent = deliveries + " / 5";
+    $("deliveries").textContent = midnightMode ? `${deliveries} / ∞` : `${deliveries} / 5`;
     const tempEl = $("temp");
     tempEl.textContent = heat > 60 ? "HOT!" : heat > 25 ? "WARM" : "COLD!";
     tempEl.style.color = heat > 60 ? "#ffd45a" : heat > 25 ? "#ff9d58" : "#ff5c67";
   }
 
   function configureOverlay(mode) {
+    const heroImg = $("heroImg");
+    const mascot = $("overlayMascot");
     const pauseActions = $("pauseActions");
+    const menuActions = $("menuActions");
     const contactRow = $("contactRow");
     const howtoBox = $("howtoBox");
+    const tagRow = $("tagEntryRow");
+    const midnightBtn = $("midnightBtn");
+    const challengeBox = $("challengeBox");
+
     if (mode === "menu") {
-      $("overlayMascot").textContent = "🛵";
+      heroImg.src = "/assets/img/hero-banner.jpg";
+      heroImg.style.display = "block";
+      heroImg.classList.remove("hidden");
+      mascot.classList.add("hidden");
       $("overlayEyebrow").textContent = "DELHI • PEAK TRAFFIC HOURS";
       $("overlayTitle").innerHTML = "THE GREAT<br><em>SAMOSA RUN</em>";
-      $("overlayText").textContent = "Five hungry customers. One brave delivery rider. A whole city standing in your way.";
+      $("overlayText").textContent = "Five hungry customers. One brave rider. Dodge Delhi traffic!";
       $("startBtn").innerHTML = "START DELIVERY <span>➜</span>";
       howtoBox.classList.remove("hidden");
+      challengeBox.classList.remove("hidden");
+      menuActions.classList.remove("hidden");
       pauseActions.classList.add("hidden");
       contactRow.classList.add("hidden");
+      tagRow.classList.add("hidden");
+      midnightBtn.classList.add("hidden");
     } else if (mode === "paused") {
-      $("overlayMascot").textContent = "☕";
-      $("overlayEyebrow").textContent = LOCATIONS[currentLocIndex].name;
+      heroImg.classList.add("hidden");
+      mascot.classList.remove("hidden");
+      mascot.textContent = "☕";
+      $("overlayEyebrow").textContent = midnightMode ? "MIDNIGHT OLD DELHI" : LOCATIONS[currentLocIndex].name;
       $("overlayTitle").innerHTML = "TAKE A<br><em>CHAI BREAK</em>";
       $("overlayText").textContent = "Traffic isn't going anywhere. Resume when you're ready.";
       $("startBtn").innerHTML = "RESUME RIDE <span>▶</span>";
       howtoBox.classList.add("hidden");
+      challengeBox.classList.add("hidden");
+      menuActions.classList.add("hidden");
       pauseActions.classList.remove("hidden");
       contactRow.classList.remove("hidden");
-    } else if (mode === "won" || mode === "lost") {
-      $("overlayMascot").textContent = mode === "won" ? "🏆" : "💥";
-      $("overlayEyebrow").textContent = `REACHED ${LOCATIONS[currentLocIndex].name}`;
-      $("overlayTitle").innerHTML = mode === "won" ? "DELIVERY<br><em>DONE!</em>" : "OOPS!<br><em>SPILLED IT</em>";
-      $("overlayText").textContent = mode === "won"
-        ? "Five happy customers. Zero cold samosas. Delhi salutes you, legend!"
-        : "Your samosas didn't make it. The streets of Delhi remain undefeated.";
+      tagRow.classList.add("hidden");
+      midnightBtn.classList.add("hidden");
+    } else {
+      const won = mode === "won";
+      if (won) {
+        heroImg.src = "/assets/img/victory-samosa.jpg";
+        heroImg.style.display = "block";
+        heroImg.classList.remove("hidden");
+        mascot.classList.add("hidden");
+      } else {
+        heroImg.classList.add("hidden");
+        mascot.classList.remove("hidden");
+        mascot.textContent = "💥";
+      }
+      $("overlayEyebrow").textContent = midnightMode ? "MIDNIGHT OLD DELHI (2X)" : `REACHED ${LOCATIONS[currentLocIndex].name}`;
+      $("overlayTitle").innerHTML = won ? "DELIVERY<br><em>DONE!</em>" : "OOPS!<br><em>SPILLED IT</em>";
+      $("overlayText").textContent = won
+        ? "Five happy customers! Ready for Midnight Old Delhi (2x Score)?"
+        : "Your samosas didn't make it. Save your rank or ride again!";
       $("startBtn").innerHTML = "RIDE AGAIN <span>➜</span>";
       howtoBox.classList.add("hidden");
+      challengeBox.classList.add("hidden");
+      menuActions.classList.remove("hidden");
       pauseActions.classList.add("hidden");
       contactRow.classList.remove("hidden");
+      tagRow.classList.remove("hidden");
+      $("saveScoreBtn").disabled = false;
+      $("saveScoreBtn").textContent = "SAVE RANK";
+      midnightBtn.classList.toggle("hidden", !won);
     }
   }
 
-  function saveBestScore(finalScore) {
-    best = Math.max(best, Math.floor(finalScore));
-    localStorage.setItem("samosaBest", best);
-    setCookie("samosaBest", best, 365);
-    $("best").textContent = String(best).padStart(6, "0");
-  }
-
-  function start() {
+  function start(isMidnight = false) {
     ensureAudio();
     clearToast();
-    score = 0;
-    deliveries = 0;
-    heat = 100;
+    midnightMode = isMidnight;
+    if (!isMidnight) {
+      score = 0;
+      deliveries = 0;
+      heat = 100;
+      elapsed = 0;
+      nextDeliveryAt = 12;
+      currentLocIndex = 0;
+      pickChallenge();
+    } else {
+      heat = 100;
+      nextDeliveryAt = elapsed + 14;
+    }
     boostMeter = 100;
+    hornCooldown = 0;
+    honkRing = 0;
     combo = 1;
     comboTimer = 0;
-    elapsed = 0;
-    nextDeliveryAt = 12;
-    curSpeed = 240;
+    curSpeed = isMidnight ? 320 : 240;
     roadOffset = 0;
     spawnTimer = 0.55;
     itemTimer = 1.5;
     eventTimer = 12;
-    currentLocIndex = 0;
+    weather = isMidnight ? "fog" : "clear";
     obstacles = [];
     items = [];
     particles = [];
@@ -227,29 +299,25 @@
     boostHeld = false;
     brakeHeld = false;
     player = {
-      lane: 1,
-      x: LANES[1],
-      y: 522,
-      vx: 0,
-      tilt: 0,
-      squash: 0,
-      invuln: 0,
-      mirchi: 0,
-      vehicle: "scooter",
-      vehicleDist: 0,
-      slip: 0
+      lane: 1, x: LANES[1], y: 522, vx: 0, tilt: 0, squash: 0,
+      invuln: 0, mirchi: 0,
+      shield: equippedRide === "auto",
+      vehicle: "scooter", vehicleDist: 0, slip: 0
     };
     initBystanders();
     state = "playing";
     $("overlay").classList.add("hidden");
     $("helpOverlay").classList.add("hidden");
     $("contactOverlay").classList.add("hidden");
+    $("garageOverlay").classList.add("hidden");
+    $("ranksOverlay").classList.add("hidden");
     $("pauseBtn").textContent = "Ⅱ";
     updateHud();
     if (Audio) {
       Audio.setState(true, false);
       Audio.playRandomDelhiHorn(0.65);
     }
+    if (isMidnight) toast("MIDNIGHT OLD DELHI • 2X SCORE!");
   }
 
   function finish(won = false) {
@@ -258,12 +326,7 @@
     boostHeld = false;
     brakeHeld = false;
     saveBestScore(score);
-
-    fetch("/api/score", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ score: Math.floor(score), deliveries })
-    }).catch(() => {});
+    haptic(won ? [40, 40, 80] : [120, 40, 120]);
 
     configureOverlay(won ? "won" : "lost");
     $("overlay").classList.remove("hidden");
@@ -307,20 +370,41 @@
     player.lane = targetLane;
     player.squash = 0.28;
     player.tilt = dir * 0.34;
+    haptic(12);
     spawnParticles(player.x, player.y + 18, "#c9bda8", 5, 45, 20, 75);
     if (Audio) Audio.playLaneSnap(dir);
   }
 
-  // --- TOUCH + BUTTON CONTROLS ---
+  function honk() {
+    if (state !== "playing" || hornCooldown > 0) return;
+    ensureAudio();
+    hornCooldown = 2.2;
+    honkRing = 0.45;
+    haptic([20, 30, 20]);
+    if (Audio) Audio.playHonk();
+    let scared = 0;
+    for (const o of obstacles) {
+      if ((o.type === "cow" || o.type === "rickshaw") && o.lane === player.lane && o.y < player.y && o.y > player.y - 240) {
+        const newLane = o.lane === 1 ? (Math.random() < 0.5 ? 0 : 2) : 1;
+        o.lane = newLane;
+        o.x = LANES[newLane];
+        scared++;
+      }
+    }
+    if (scared > 0) {
+      score += 15 * scared;
+      toast("SIDE DE BHAI! +15");
+      addPopup(player.x, player.y - 38, "CLEARED!", "#7ee0b5");
+    }
+  }
+
+  // --- CONTROLS ---
   function bindSteerButton(id, dir) {
     const btn = $(id);
     let repeatTimer = null;
     const stopRepeat = () => {
       btn.classList.remove("active");
-      if (repeatTimer) {
-        clearInterval(repeatTimer);
-        repeatTimer = null;
-      }
+      if (repeatTimer) { clearInterval(repeatTimer); repeatTimer = null; }
     };
     btn.addEventListener("pointerdown", (e) => {
       e.preventDefault();
@@ -330,34 +414,27 @@
       if (repeatTimer) clearInterval(repeatTimer);
       repeatTimer = setInterval(() => move(dir), 160);
     });
-    ["pointerup", "pointercancel", "pointerleave"].forEach((ev) =>
-      btn.addEventListener(ev, stopRepeat)
-    );
+    ["pointerup", "pointercancel", "pointerleave"].forEach((ev) => btn.addEventListener(ev, stopRepeat));
   }
   bindSteerButton("leftBtn", -1);
   bindSteerButton("rightBtn", 1);
+
+  $("hornBtn").addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    honk();
+  });
 
   const boostBtn = $("boostBtn");
   const setBoostUI = (on) => {
     boostHeld = on;
     boostBtn.classList.toggle("active", on);
   };
-  boostBtn.addEventListener("pointerdown", (e) => {
-    e.preventDefault();
-    ensureAudio();
-    setBoostUI(true);
-  });
-  ["pointerup", "pointercancel", "pointerleave"].forEach((ev) =>
-    boostBtn.addEventListener(ev, () => setBoostUI(false))
-  );
+  boostBtn.addEventListener("pointerdown", (e) => { e.preventDefault(); ensureAudio(); setBoostUI(true); });
+  ["pointerup", "pointercancel", "pointerleave"].forEach((ev) => boostBtn.addEventListener(ev, () => setBoostUI(false)));
 
   let swipeStartX = null;
   let swipeHandled = false;
-  canvas.addEventListener("pointerdown", (e) => {
-    ensureAudio();
-    swipeStartX = e.clientX;
-    swipeHandled = false;
-  });
+  canvas.addEventListener("pointerdown", (e) => { ensureAudio(); swipeStartX = e.clientX; swipeHandled = false; });
   canvas.addEventListener("pointermove", (e) => {
     if (swipeStartX === null || swipeHandled || state !== "playing") return;
     const dx = e.clientX - swipeStartX;
@@ -376,52 +453,51 @@
     swipeStartX = null;
     swipeHandled = false;
   });
-  canvas.addEventListener("pointercancel", () => {
-    swipeStartX = null;
-    swipeHandled = false;
-  });
+  canvas.addEventListener("pointercancel", () => { swipeStartX = null; swipeHandled = false; });
 
-  // --- KEYBOARD CONTROLS ---
+  function isModalOpen() {
+    return ["fsOverlay", "helpOverlay", "garageOverlay", "ranksOverlay", "contactOverlay"]
+      .some((id) => !$(id).classList.contains("hidden"));
+  }
+
   window.addEventListener("keydown", (e) => {
+    if (document.activeElement === $("tagInput")) return;
     const code = e.code;
-    if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space"].includes(code)) {
-      e.preventDefault();
-    }
+    if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space"].includes(code)) e.preventDefault();
     if (keysDown.has(code)) return;
     keysDown.add(code);
     ensureAudio();
 
+    if (isModalOpen()) {
+      if (code === "Escape") {
+        ["helpOverlay", "garageOverlay", "ranksOverlay", "contactOverlay"].forEach((id) => $(id).classList.add("hidden"));
+      }
+      return;
+    }
+
     if (code === "ArrowLeft" || code === "KeyA") move(-1);
     else if (code === "ArrowRight" || code === "KeyD") move(1);
+    else if (code === "KeyH") honk();
     else if (code === "ArrowUp" || code === "KeyW" || code === "Space") {
-      if (state === "menu" || state === "over") start();
+      if (state === "menu" || state === "over") start(false);
       else if (state === "playing") setBoostUI(true);
-    } else if (code === "ArrowDown" || code === "KeyS") {
-      brakeHeld = true;
-    } else if (code === "KeyP" || code === "Escape") {
-      if (!$("helpOverlay").classList.contains("hidden")) $("helpOverlay").classList.add("hidden");
-      else if (!$("contactOverlay").classList.contains("hidden")) $("contactOverlay").classList.add("hidden");
-      else if (state === "playing" || state === "paused") pause();
+    } else if (code === "ArrowDown" || code === "KeyS") brakeHeld = true;
+    else if (code === "KeyP" || code === "Escape") {
+      if (state === "playing" || state === "paused") pause();
     } else if (code === "Enter") {
-      if (state === "menu" || state === "over") start();
+      if (state === "menu" || state === "over") start(false);
       else if (state === "paused") pause();
-    } else if (code === "KeyM") {
-      toggleSfx();
-    }
+    } else if (code === "KeyM") toggleSfx();
   });
 
   window.addEventListener("keyup", (e) => {
     const code = e.code;
     keysDown.delete(code);
     if (code === "ArrowUp" || code === "KeyW" || code === "Space") {
-      if (!keysDown.has("ArrowUp") && !keysDown.has("KeyW") && !keysDown.has("Space")) {
-        setBoostUI(false);
-      }
+      if (!keysDown.has("ArrowUp") && !keysDown.has("KeyW") && !keysDown.has("Space")) setBoostUI(false);
     }
     if (code === "ArrowDown" || code === "KeyS") {
-      if (!keysDown.has("ArrowDown") && !keysDown.has("KeyS")) {
-        brakeHeld = false;
-      }
+      if (!keysDown.has("ArrowDown") && !keysDown.has("KeyS")) brakeHeld = false;
     }
   });
 
@@ -432,31 +508,95 @@
     if (!fn) return Promise.reject();
     return Promise.resolve(fn.call(el));
   }
-
-  function showFsDeclined() {
+  $("fsYesBtn").addEventListener("click", () => {
+    ensureAudio();
+    requestFull().finally(() => $("fsOverlay").classList.add("hidden"));
+  });
+  $("fsNoBtn").addEventListener("click", () => {
     $("fsTitle").innerHTML = "OH <em>NO!</em>";
     $("fsText").textContent = "Sorry, Delhi people have big hearts, big ego, and a big screen!";
     $("fsYesBtn").textContent = "⛶ OK, FULLSCREEN";
     $("fsNoBtn").classList.add("hidden");
     $("fsContinueBtn").classList.remove("hidden");
+  });
+  $("fsContinueBtn").addEventListener("click", () => { ensureAudio(); $("fsOverlay").classList.add("hidden"); });
+
+  // --- GARAGE & LEADERBOARD MODALS ---
+  function renderGarage() {
+    $("garageBank").textContent = samosaBank;
+    const list = $("garageList");
+    list.innerHTML = "";
+    GARAGE_RIDES.forEach((r) => {
+      const owned = unlockedRides.includes(r.id);
+      const eq = equippedRide === r.id;
+      const card = document.createElement("div");
+      card.className = `garage-card${eq ? " equipped" : ""}`;
+      card.innerHTML = `<div><strong>${r.name}</strong><small>${r.desc}</small></div>`;
+      const btn = document.createElement("button");
+      btn.className = "sub-btn";
+      btn.style.flex = "0 0 auto";
+      btn.textContent = eq ? "EQUIPPED" : owned ? "EQUIP" : `BUY ${r.cost}▲`;
+      btn.disabled = eq || (!owned && samosaBank < r.cost);
+      btn.onclick = () => {
+        if (!owned && samosaBank >= r.cost) {
+          samosaBank -= r.cost;
+          unlockedRides.push(r.id);
+          localStorage.setItem("samosaUnlocked", JSON.stringify(unlockedRides));
+          saveBank();
+        }
+        equippedRide = r.id;
+        localStorage.setItem("samosaRide", equippedRide);
+        renderGarage();
+      };
+      card.appendChild(btn);
+      list.appendChild(card);
+    });
   }
+  $("garageBtn").addEventListener("click", () => { renderGarage(); $("garageOverlay").classList.remove("hidden"); });
+  $("closeGarageBtn").addEventListener("click", () => $("garageOverlay").classList.add("hidden"));
 
-  $("fsYesBtn").addEventListener("click", () => {
-    ensureAudio();
-    requestFull()
-      .then(() => { $("fsOverlay").classList.add("hidden"); })
-      .catch(() => { $("fsOverlay").classList.add("hidden"); });
-  });
-  $("fsNoBtn").addEventListener("click", showFsDeclined);
-  $("fsContinueBtn").addEventListener("click", () => {
-    ensureAudio();
-    $("fsOverlay").classList.add("hidden");
+  async function renderRanks() {
+    const list = $("ranksList");
+    list.innerHTML = `<div class="rank-row"><span>Loading Delhi ranks...</span><b>...</b></div>`;
+    $("ranksOverlay").classList.remove("hidden");
+    let entries = [...localRanks];
+    try {
+      const res = await fetch("/api/score");
+      if (res.ok) {
+        const data = await res.json();
+        if (data.shared && Array.isArray(data.entries) && data.entries.length) {
+          entries = data.entries;
+        }
+      }
+    } catch (e) {}
+    entries.sort((a, b) => b.score - a.score);
+    list.innerHTML = entries.length
+      ? entries.slice(0, 10).map((e, i) => `<div class="rank-row"><span>#${i + 1} ${e.tag} (${e.deliveries} del)</span><b>${String(e.score).padStart(6, "0")}</b></div>`).join("")
+      : `<div class="rank-row"><span>No runs saved yet!</span><b>000000</b></div>`;
+  }
+  $("ranksBtn").addEventListener("click", renderRanks);
+  $("closeRanksBtn").addEventListener("click", () => $("ranksOverlay").classList.add("hidden"));
+
+  $("saveScoreBtn").addEventListener("click", () => {
+    const tag = ($("tagInput").value || "DEL").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 3) || "DEL";
+    const entry = { tag, score: Math.floor(score), deliveries };
+    localRanks.push(entry);
+    localRanks.sort((a, b) => b.score - a.score);
+    localRanks = localRanks.slice(0, 10);
+    localStorage.setItem("samosaRanks", JSON.stringify(localRanks));
+    fetch("/api/score", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(entry)
+    }).catch(() => {});
+    $("saveScoreBtn").disabled = true;
+    $("saveScoreBtn").textContent = "SAVED ✓";
   });
 
-  // --- UI & MODAL HANDLERS ---
-  $("startBtn").addEventListener("click", () => (state === "paused" ? pause() : start()));
+  $("startBtn").addEventListener("click", () => (state === "paused" ? pause() : start(false)));
+  $("midnightBtn").addEventListener("click", () => start(true));
   $("pauseBtn").addEventListener("click", pause);
-  $("restartBtn").addEventListener("click", start);
+  $("restartBtn").addEventListener("click", () => start(false));
 
   function openHelp() {
     clearToast();
@@ -468,10 +608,7 @@
   $("pauseHelpBtn").addEventListener("click", openHelp);
   $("closeHelpBtn").addEventListener("click", () => $("helpOverlay").classList.add("hidden"));
 
-  $("contactBtn").addEventListener("click", () => {
-    clearToast();
-    $("contactOverlay").classList.remove("hidden");
-  });
+  $("contactBtn").addEventListener("click", () => { clearToast(); $("contactOverlay").classList.remove("hidden"); });
   $("closeContactBtn").addEventListener("click", () => $("contactOverlay").classList.add("hidden"));
   $("copyContactBtn").addEventListener("click", () => {
     const info = `The Great Samosa Run | Email: rounakdey_1@proton.me | LinkedIn: https://linkedin.com/in/rickyxr | Best: ${best}`;
@@ -501,7 +638,7 @@
   function spawnObstacle(forcedLane = null, forcedType = null) {
     const type = forcedType || pick(["auto", "auto", "cow", "pothole", "bus", "rickshaw", "barricade", "puddle"]);
     const lane = forcedLane !== null ? forcedLane : Math.floor(rand(0, 3));
-    if (obstacles.some((o) => o.lane === lane && o.y < 80)) return;
+    if (obstacles.some((o) => o.lane === lane && o.y < 85)) return;
 
     const specs = {
       bus: { w: 54, h: 74, speedFactor: 0.68 },
@@ -511,32 +648,33 @@
       pothole: { w: 40, h: 22, speedFactor: 1.0 },
       barricade: { w: 44, h: 22, speedFactor: 1.0 },
       puddle: { w: 48, h: 28, speedFactor: 1.0 },
-      baraat: { w: 50, h: 46, speedFactor: 0.9 }
+      baraat: { w: 50, h: 46, speedFactor: 0.9 },
+      vip: { w: 44, h: 56, speedFactor: 1.38 },
+      wrongway: { w: 38, h: 42, speedFactor: 1.45 }
     };
     const s = specs[type];
     obstacles.push({
-      type,
-      lane,
-      x: LANES[lane],
-      y: -75,
-      w: s.w,
-      h: s.h,
-      speedFactor: s.speedFactor,
-      passed: false,
-      nearMissed: false,
-      honked: false,
-      swayPhase: rand(0, Math.PI * 2)
+      type, lane, x: LANES[lane], y: -75, w: s.w, h: s.h,
+      speedFactor: s.speedFactor, passed: false, nearMissed: false,
+      honked: false, swayPhase: rand(0, Math.PI * 2)
     });
   }
 
   function triggerRandomEvent() {
-    if (Math.random() < 0.6) {
+    const r = Math.random();
+    if (r < 0.35) {
       const openLane = Math.floor(rand(0, 3));
       toast("BARAAT AHEAD! FIND THE GAP!");
-      for (let l = 0; l < 3; l++) {
-        if (l !== openLane) spawnObstacle(l, "baraat");
-      }
+      for (let l = 0; l < 3; l++) if (l !== openLane) spawnObstacle(l, "baraat");
       if (Audio) Audio.playRandomDelhiHorn(0.9);
+    } else if (r < 0.6) {
+      toast("VIP CONVOY! CLEAR THE LANE!");
+      spawnObstacle(Math.floor(rand(0, 3)), "vip");
+      if (Audio) Audio.playSiren();
+    } else if (r < 0.82) {
+      toast("WRONG-SIDE E-RICKSHAW!");
+      spawnObstacle(Math.floor(rand(0, 3)), "wrongway");
+      if (Audio) Audio.playRandomDelhiHorn(0.95);
     } else {
       toast("WATERLOGGED ROAD AHEAD!");
       const l1 = Math.floor(rand(0, 3));
@@ -549,15 +687,24 @@
     const r = Math.random();
     let type = "samosa";
     let lane = Math.floor(rand(0, 3));
-    if (r < 0.14 && player.vehicle === "scooter") {
+    if (r < 0.13 && player.vehicle === "scooter") {
       type = Math.random() < 0.5 ? "bike" : "car";
       lane = 1;
-    } else if (r < 0.24) {
-      type = "mirchi";
-    } else if (r < 0.52) {
-      type = "chai";
-    }
+    } else if (r < 0.24) type = "lassi";
+    else if (r < 0.33) type = "mirchi";
+    else if (r < 0.58) type = "chai";
     items.push({ type, x: LANES[lane], y: -30, r: 15, bob: rand(0, 6) });
+  }
+
+  function completeChallenge() {
+    if (challengeDone) return;
+    challengeDone = true;
+    samosaBank += 25;
+    score += 100;
+    saveBank();
+    toast("MISSION COMPLETE! +25▲");
+    addPopup(W / 2, 160, "CHALLENGE +25▲", "#7ee0b5");
+    if (Audio) Audio.playDeliver();
   }
 
   function crash(o) {
@@ -567,6 +714,7 @@
       heat = Math.max(0, heat - 12);
       score = Math.max(0, score - 35);
       shake = 0.18;
+      haptic(60);
       toast("SOGGY SAMOSA! CUSTOMER MAD 😡");
       addPopup(player.x, player.y - 34, "-12 HEAT • -35", "#6ec6ff");
       spawnParticles(player.x, player.y + 12, "#6ec6ff", 12, 85, -70, 60);
@@ -578,10 +726,23 @@
     if (player.mirchi > 0 || player.vehicle === "car") {
       score += 45;
       shake = 0.16;
+      haptic(25);
       addPopup(o.x, o.y, player.vehicle === "car" ? "CAR SMASH! +45" : "SMASH! +45", "#7ee0b5");
       spawnParticles(o.x, o.y, "#ffd45a", 12, 120, -140, 60);
       o.y = 900;
       if (Audio) Audio.playNearMiss(combo);
+      return;
+    }
+    if (player.shield) {
+      player.shield = false;
+      player.invuln = 1.2;
+      shake = 0.2;
+      haptic([30, 30]);
+      toast("LASSI SHIELD SAVED YOU!");
+      addPopup(player.x, player.y - 34, "SHIELD POP!", "#fff0c9");
+      spawnParticles(player.x, player.y, "#fff0c9", 12, 100, -120, 40);
+      o.y = 900;
+      if (Audio) Audio.playShield();
       return;
     }
     if (player.invuln > 0) return;
@@ -590,6 +751,7 @@
     combo = 1;
     comboTimer = 0;
     shake = 0.32;
+    haptic([90, 40, 90]);
     toast("SAMOSA ALERT!");
     addPopup(player.x, player.y - 34, "-26 HEAT!", "#ff5c67");
     spawnParticles(player.x, player.y, "#ffb64d", 14, 110, -150, 50);
@@ -600,18 +762,26 @@
   // --- UPDATE LOOP ---
   function update(dt) {
     if (state !== "playing") return;
-
     elapsed += dt;
+    if (hornCooldown > 0) hornCooldown = Math.max(0, hornCooldown - dt);
+    if (honkRing > 0) honkRing = Math.max(0, honkRing - dt);
 
     const scoreSpeedBonus = Math.min(310, score * 0.085);
-    const baseSpeed = 240 + scoreSpeedBonus;
+    const baseSpeed = (midnightMode ? 290 : 240) + scoreSpeedBonus;
 
     const newLoc = getLocationForScore(score);
     if (newLoc !== currentLocIndex) {
       currentLocIndex = newLoc;
-      toast(`ENTERING ${LOCATIONS[currentLocIndex].name}!`);
-      addPopup(W / 2, 180, LOCATIONS[currentLocIndex].name, "#7ee0b5");
+      if (!midnightMode) {
+        toast(`ENTERING ${LOCATIONS[currentLocIndex].name}!`);
+        addPopup(W / 2, 180, LOCATIONS[currentLocIndex].name, "#7ee0b5");
+        weather = currentLocIndex === 2 ? "rain" : currentLocIndex >= 4 ? "fog" : "clear";
+      }
       if (Audio) Audio.playDeliver();
+    }
+
+    if (!challengeDone && activeChallenge.id === "rajouri" && score >= 1000) {
+      completeChallenge();
     }
 
     if (player.vehicle !== "scooter") {
@@ -629,21 +799,19 @@
     const isBoosting = (boostHeld && boostMeter > 2) || isMirchi || isVehicleBoost;
     const isBraking = brakeHeld && !isBoosting;
 
-    if (isMirchi) {
-      player.mirchi = Math.max(0, player.mirchi - dt);
-    } else if (boostHeld && !isVehicleBoost) {
+    const rechargeRate = equippedRide === "rocket" ? 18 : 13;
+    if (isMirchi) player.mirchi = Math.max(0, player.mirchi - dt);
+    else if (boostHeld && !isVehicleBoost) {
       boostMeter = Math.max(0, boostMeter - dt * 36);
       if (boostMeter <= 1) boostHeld = false;
-    } else {
-      boostMeter = Math.min(100, boostMeter + dt * 13);
-    }
+    } else boostMeter = Math.min(100, boostMeter + dt * rechargeRate);
 
     const speedMult = player.vehicle === "bike" ? 1.55 : isBoosting ? 1.42 : isBraking ? 0.68 : 1.0;
     curSpeed += (baseSpeed * speedMult - curSpeed) * Math.min(1, dt * 12);
-
     if (Audio) Audio.updateEngine((curSpeed - 180) / 400, isBoosting);
 
-    score += dt * (isBoosting ? 7 : 3) * (1 + (combo - 1) * 0.15);
+    const mult = midnightMode ? 2 : 1;
+    score += dt * (isBoosting ? 7 : 3) * (1 + (combo - 1) * 0.15) * mult;
     roadOffset = (roadOffset + curSpeed * dt) % 80;
     heat = Math.max(0, heat - dt * (isBoosting ? 0.65 : 1.05));
 
@@ -654,17 +822,18 @@
 
     for (const b of bystanders) {
       b.y += curSpeed * dt;
-      if (b.y > H + 48) {
-        b.y = -48;
+      if (b.y > H + 48) b.y = -48;
+    }
+    if (weather === "rain") {
+      for (const r of rainDrops) {
+        r.y += (curSpeed * 1.4) * dt;
+        r.x -= 40 * dt;
+        if (r.y > H) { r.y = -20; r.x = rand(0, W); }
       }
     }
 
-    if (deliveries < 5 && !dropoff && elapsed >= nextDeliveryAt) {
-      dropoff = {
-        y: -70,
-        delivered: false,
-        customer: pick(["🙋", "🙋‍♀️", "🧔", "👵"])
-      };
+    if ((midnightMode || deliveries < 5) && !dropoff && elapsed >= nextDeliveryAt) {
+      dropoff = { y: -70, delivered: false, customer: pick(["🙋", "🙋‍♀️", "🧔", "👵"]) };
     }
     if (dropoff) {
       dropoff.y += curSpeed * dt;
@@ -672,15 +841,22 @@
         dropoff.delivered = true;
         deliveries++;
         const kerbBonus = player.lane === 2 ? 25 : 0;
-        const pts = 80 + kerbBonus;
+        const pts = (80 + kerbBonus) * mult;
         score += pts;
+        samosaBank += kerbBonus ? 5 : 3;
+        saveBank();
         heat = Math.min(100, heat + 14);
         nextDeliveryAt = elapsed + 14;
-        toast(kerbBonus ? "CURBSIDE DELIVERY! +105" : "ORDER DELIVERED! +80");
+        haptic(40);
+        toast(kerbBonus ? `CURBSIDE DELIVERY! +${pts}` : `ORDER DELIVERED! +${pts}`);
         addPopup(player.x, player.y - 36, `+${pts}`, "#7ee0b5");
         spawnParticles(310, dropoff.y, "#ffd45a", 14, 80, -140, 20);
+        if (!challengeDone && activeChallenge.id === "curbside" && kerbBonus) {
+          challengeProgress++;
+          if (challengeProgress >= activeChallenge.target) completeChallenge();
+        }
         if (Audio) Audio.playDeliver();
-        if (deliveries >= 5) {
+        if (!midnightMode && deliveries >= 5) {
           finish(true);
           return;
         }
@@ -718,13 +894,8 @@
 
     if (isBoosting && Math.random() < 0.78) {
       particles.push({
-        x: player.x + rand(-5, 5),
-        y: player.y + 22,
-        vx: rand(-18, 18),
-        vy: rand(75, 145),
-        size: rand(3, 6),
-        life: 0.22,
-        maxLife: 0.22,
+        x: player.x + rand(-5, 5), y: player.y + 22, vx: rand(-18, 18), vy: rand(75, 145),
+        size: rand(3, 6), life: 0.22, maxLife: 0.22,
         color: isMirchi ? "#7ee0b5" : player.vehicle === "bike" ? "#6ec6ff" : pick(["#ff793f", "#ffd45a"])
       });
     }
@@ -732,16 +903,14 @@
     spawnTimer -= dt * (isBoosting ? 1.25 : 1);
     if (spawnTimer <= 0) {
       spawnObstacle();
-      if (score > 650 && Math.random() < 0.28) {
-        spawnObstacle();
-      }
+      if (score > 650 && Math.random() < 0.28) spawnObstacle();
       spawnTimer = Math.max(0.32, rand(0.92, 1.32) - score * 0.00022);
     }
 
     eventTimer -= dt;
     if (eventTimer <= 0) {
       triggerRandomEvent();
-      eventTimer = rand(11, 17);
+      eventTimer = rand(10, 15);
     }
 
     itemTimer -= dt;
@@ -752,9 +921,7 @@
 
     for (const o of obstacles) {
       o.y += curSpeed * o.speedFactor * dt;
-      if (o.type === "rickshaw") {
-        o.x = LANES[o.lane] + Math.sin(elapsed * 4 + o.swayPhase) * 4;
-      }
+      if (o.type === "rickshaw") o.x = LANES[o.lane] + Math.sin(elapsed * 4 + o.swayPhase) * 4;
       if (!o.honked && (o.type === "auto" || o.type === "bus") && o.lane === player.lane && o.y > player.y - 160 && o.y < player.y - 55) {
         o.honked = true;
         if (Audio && Math.random() < 0.7) Audio.playRandomDelhiHorn(0.85);
@@ -764,26 +931,26 @@
       const hitW = o.w * 0.5 + riderHalfW;
       const hitH = o.h * 0.5 + 15;
       if (Math.abs(o.y - player.y) < hitH && Math.abs(o.x - player.x) < hitW) {
-        if (player.mirchi > 0 || player.vehicle === "car" || o.type === "puddle") {
-          crash(o);
-        } else {
-          o.y = 900;
-          crash(o);
-        }
+        if (player.mirchi > 0 || player.vehicle === "car" || o.type === "puddle") crash(o);
+        else { o.y = 900; crash(o); }
       } else if (!o.nearMissed && o.type !== "puddle" && o.y > player.y - 12 && o.y < player.y + 34 && Math.abs(o.x - player.x) < hitW + 28) {
         o.nearMissed = true;
         combo = Math.min(8, combo + 1);
         comboTimer = 3.2;
-        const pts = 12 * combo;
+        const pts = 12 * combo * mult;
         score += pts;
         boostMeter = Math.min(100, boostMeter + 12);
         addPopup(player.x, player.y - 34, `CLOSE CALL x${combo}! +${pts}`, "#ffd45a");
+        if (!challengeDone && activeChallenge.id === "closeCalls") {
+          challengeProgress++;
+          if (challengeProgress >= activeChallenge.target) completeChallenge();
+        }
         if (Audio) Audio.playNearMiss(combo);
       }
 
       if (!o.passed && o.y > player.y + 38) {
         o.passed = true;
-        score += 5;
+        score += 5 * mult;
       }
     }
     obstacles = obstacles.filter((o) => o.y < H + 95);
@@ -793,51 +960,52 @@
       it.bob += dt * 6;
       if (Math.abs(player.x - it.x) < 28 && Math.abs(player.y - it.y) < 32) {
         it.y = 900;
+        haptic(18);
         if (it.type === "chai") {
           heat = Math.min(100, heat + 30);
           boostMeter = Math.min(100, boostMeter + 35);
-          score += 50;
-          toast("CHAI POWER! +50");
+          score += 40 * mult;
+          toast("CHAI POWER!");
           addPopup(player.x, player.y - 32, "+30 HEAT & BOOST", "#ffd45a");
+        } else if (it.type === "lassi") {
+          player.shield = true;
+          score += 30 * mult;
+          toast("LASSI SHIELD ACTIVE!");
+          addPopup(player.x, player.y - 32, "1-HIT SHIELD!", "#fff0c9");
+          if (Audio) Audio.playShield();
         } else if (it.type === "mirchi") {
           player.mirchi = 4.2;
-          score += 80;
+          score += 60 * mult;
           toast("MIRCHI TURBO!");
           addPopup(player.x, player.y - 34, "TURBO SMASH!", "#7ee0b5");
         } else if (it.type === "bike") {
           player.vehicle = "bike";
           player.vehicleDist = 100;
-          score += 60;
+          score += 50 * mult;
           toast("100m SPORTS BIKE!");
           addPopup(player.x, player.y - 34, "100m SPEED!", "#6ec6ff");
         } else if (it.type === "car") {
           player.vehicle = "car";
           player.vehicleDist = 100;
-          score += 60;
+          score += 50 * mult;
           toast("100m TURBO CAR!");
           addPopup(player.x, player.y - 34, "100m ARMOR!", "#7ee0b5");
         } else {
-          const pts = 15 * combo;
+          const pts = 15 * combo * mult;
           score += pts;
+          samosaBank += 1;
+          saveBank();
           addPopup(player.x, player.y - 30, `SAMOSA +${pts}`, "#ffb64d");
         }
         spawnParticles(player.x, player.y, "#fff0c9", 8, 75, -95, 30);
-        if (Audio) Audio.playPickup(it.type);
+        if (Audio && it.type !== "lassi") Audio.playPickup(it.type);
       }
     }
     items = items.filter((i) => i.y < H + 35);
 
-    for (const p of particles) {
-      p.x += p.vx * dt;
-      p.y += p.vy * dt;
-      p.life -= dt;
-    }
+    for (const p of particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; }
     particles = particles.filter((p) => p.life > 0);
-
-    for (const pop of popups) {
-      pop.y -= 42 * dt;
-      pop.life -= dt;
-    }
+    for (const pop of popups) { pop.y -= 42 * dt; pop.life -= dt; }
     popups = popups.filter((p) => p.life > 0);
 
     if (toastTimer > 0) {
@@ -846,34 +1014,29 @@
     }
     if (shake > 0) shake -= dt;
     if (heat <= 0) finish(false);
-
     updateHud();
   }
 
-  // --- DETAILED GRAPHICS & SPRITE HELPERS ---
+  // --- GRAPHICS & RENDERING ---
   function drawRoad() {
     const loc = LOCATIONS[currentLocIndex];
-    // Grass & paved sidewalks
-    ctx.fillStyle = loc.grass;
+    ctx.fillStyle = midnightMode ? "#1c222d" : loc.grass;
     ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = "#3c354c";
+    ctx.fillStyle = midnightMode ? "#262038" : "#3c354c";
     ctx.fillRect(24, 0, 12, H);
     ctx.fillRect(324, 0, 12, H);
 
-    // Sidewalk paving stone lines
     ctx.fillStyle = "#2b2538";
     for (let y = -40 + roadOffset; y < H; y += 20) {
       ctx.fillRect(24, y, 12, 2);
       ctx.fillRect(324, y, 12, 2);
     }
 
-    // Road base & asphalt
     ctx.fillStyle = "#2b283a";
     ctx.fillRect(36, 0, 288, H);
-    ctx.fillStyle = loc.road;
+    ctx.fillStyle = midnightMode ? "#241f35" : loc.road;
     ctx.fillRect(42, 0, 276, H);
 
-    // Subtle asphalt texture
     ctx.fillStyle = "rgba(255,255,255,0.035)";
     for (let y = -40 + roadOffset; y < H; y += 40) {
       ctx.fillRect(70, y, 4, 4);
@@ -881,26 +1044,23 @@
       ctx.fillRect(284, y + 22, 4, 4);
     }
 
-    // Kerb stripes
-    ctx.fillStyle = loc.kerb;
+    ctx.fillStyle = midnightMode ? "#a855f7" : loc.kerb;
     ctx.fillRect(35, 0, 5, H);
     ctx.fillRect(320, 0, 5, H);
 
-    // Dashed lane dividers
     ctx.fillStyle = "#ded4be";
     for (let y = -80 + roadOffset; y < H; y += 80) {
       ctx.fillRect(139, y, 4, 38);
       ctx.fillRect(217, y, 4, 38);
     }
 
-    // Surroundings: Stalls, Trees, Streetlamps & Bystanders
     for (const b of bystanders) {
       const bob = Math.sin(elapsed * 6 + b.phase) * 2;
       if (b.prop === "stall") {
         const sx = b.side === "left" ? 1 : 335;
         ctx.fillStyle = "#4b362b";
         ctx.fillRect(sx, b.y - 16, 24, 30);
-        ctx.fillStyle = b.awning;
+        ctx.fillStyle = midnightMode ? "#ff007f" : b.awning;
         ctx.fillRect(sx, b.y - 18, 24, 8);
         ctx.fillStyle = "#fff0c9";
         ctx.fillRect(sx + 2, b.y - 18, 5, 8);
@@ -911,19 +1071,18 @@
         ctx.beginPath();
         ctx.arc(tx + 2, b.y + 4, 13, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = "#2b593c";
+        ctx.fillStyle = midnightMode ? "#1c382c" : "#2b593c";
         ctx.beginPath();
         ctx.arc(tx, b.y, 12, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = "#53915a";
+        ctx.fillStyle = midnightMode ? "#2d5a44" : "#53915a";
         ctx.beginPath();
         ctx.arc(tx - 2, b.y - 3, 8, 0, Math.PI * 2);
         ctx.fill();
       } else {
-        // Streetlamp with warm glow pool on road
         const lx = b.side === "left" ? 30 : 330;
         const glowX = b.side === "left" ? 56 : 304;
-        ctx.fillStyle = "rgba(255, 224, 130, 0.08)";
+        ctx.fillStyle = midnightMode ? "rgba(168, 85, 247, 0.14)" : "rgba(255, 224, 130, 0.08)";
         ctx.beginPath();
         ctx.arc(glowX, b.y, 26, 0, Math.PI * 2);
         ctx.fill();
@@ -933,7 +1092,6 @@
         ctx.fillRect(b.side === "left" ? lx : lx - 6, b.y - 2, 6, 4);
       }
 
-      // Bystander person
       ctx.fillStyle = "#151322";
       ctx.fillRect(b.x - 4, b.y + 4, 8, 5);
       ctx.fillStyle = b.shirt;
@@ -978,91 +1136,49 @@
   function drawCarSprite(c, x, y) {
     c.save();
     c.translate(x, y);
-    // Shadow + 4 tires
     c.fillStyle = "rgba(12,10,20,0.5)";
     c.fillRect(-19, -27, 38, 56);
     c.fillStyle = "#151322";
-    c.fillRect(-19, -20, 4, 10);
-    c.fillRect(15, -20, 4, 10);
-    c.fillRect(-19, 10, 4, 10);
-    c.fillRect(15, 10, 4, 10);
-    // Body + racing stripe
-    c.fillStyle = "#3b9ae1";
-    c.fillRect(-16, -26, 32, 52);
-    c.fillStyle = "#70c1ff";
-    c.fillRect(-13, -24, 26, 48);
-    c.fillStyle = "#fff0c9";
-    c.fillRect(-2, -26, 4, 52);
-    // Windshield & rear glass
-    c.fillStyle = "#1f1a33";
-    c.fillRect(-12, -14, 24, 11);
-    c.fillRect(-12, 8, 24, 8);
-    c.fillStyle = "#9ad8ff";
-    c.fillRect(-10, -13, 8, 3);
-    // Side mirrors
-    c.fillStyle = "#2b7bb8";
-    c.fillRect(-19, -12, 3, 5);
-    c.fillRect(16, -12, 3, 5);
-    // Headlights & taillights
-    c.fillStyle = "#fff5b8";
-    c.fillRect(-14, -26, 6, 4);
-    c.fillRect(8, -26, 6, 4);
-    c.fillStyle = "#ff4d5a";
-    c.fillRect(-14, 22, 7, 4);
-    c.fillRect(7, 22, 7, 4);
+    c.fillRect(-19, -20, 4, 10); c.fillRect(15, -20, 4, 10);
+    c.fillRect(-19, 10, 4, 10); c.fillRect(15, 10, 4, 10);
+    c.fillStyle = "#3b9ae1"; c.fillRect(-16, -26, 32, 52);
+    c.fillStyle = "#70c1ff"; c.fillRect(-13, -24, 26, 48);
+    c.fillStyle = "#fff0c9"; c.fillRect(-2, -26, 4, 52);
+    c.fillStyle = "#1f1a33"; c.fillRect(-12, -14, 24, 11); c.fillRect(-12, 8, 24, 8);
+    c.fillStyle = "#9ad8ff"; c.fillRect(-10, -13, 8, 3);
+    c.fillStyle = "#2b7bb8"; c.fillRect(-19, -12, 3, 5); c.fillRect(16, -12, 3, 5);
+    c.fillStyle = "#fff5b8"; c.fillRect(-14, -26, 6, 4); c.fillRect(8, -26, 6, 4);
+    c.fillStyle = "#ff4d5a"; c.fillRect(-14, 22, 7, 4); c.fillRect(7, 22, 7, 4);
     c.restore();
   }
 
   function drawBikeSprite(c, x, y) {
     c.save();
     c.translate(x, y);
-    c.fillStyle = "rgba(12,10,20,0.45)";
-    c.fillRect(-11, -26, 22, 52);
-    // Tires
-    c.fillStyle = "#151322";
-    c.fillRect(-3, -27, 6, 12);
-    c.fillRect(-4, 14, 8, 12);
-    // Fairing
-    c.fillStyle = "#e63946";
-    c.fillRect(-9, -20, 18, 36);
-    c.fillStyle = "#ffd45a";
-    c.fillRect(-4, -18, 8, 12);
-    // Rider + helmet
-    c.fillStyle = "#231d36";
-    c.fillRect(-7, -10, 14, 14);
-    c.fillStyle = "#6ec6ff";
-    c.fillRect(-5, -8, 10, 4);
-    // Handlebars
-    c.fillStyle = "#d5d5d5";
-    c.fillRect(-13, -12, 26, 3);
+    c.fillStyle = "rgba(12,10,20,0.45)"; c.fillRect(-11, -26, 22, 52);
+    c.fillStyle = "#151322"; c.fillRect(-3, -27, 6, 12); c.fillRect(-4, 14, 8, 12);
+    c.fillStyle = "#e63946"; c.fillRect(-9, -20, 18, 36);
+    c.fillStyle = "#ffd45a"; c.fillRect(-4, -18, 8, 12);
+    c.fillStyle = "#231d36"; c.fillRect(-7, -10, 14, 14);
+    c.fillStyle = "#6ec6ff"; c.fillRect(-5, -8, 10, 4);
+    c.fillStyle = "#d5d5d5"; c.fillRect(-13, -12, 26, 3);
     c.restore();
   }
 
   function drawScooterSprite(c, x, y, braking = false) {
     c.save();
     c.translate(x, y);
-    c.fillStyle = "rgba(15, 12, 24, 0.48)";
-    c.fillRect(-16, -24, 32, 50);
-    c.fillStyle = "#151322";
-    c.fillRect(-17, 12, 34, 9);
-    c.fillStyle = "#d5d5d5";
-    c.fillRect(-14, 14, 8, 5);
-    c.fillRect(7, 14, 8, 5);
-    c.fillStyle = "#ff793f";
+    c.fillStyle = "rgba(15, 12, 24, 0.48)"; c.fillRect(-16, -24, 32, 50);
+    c.fillStyle = "#151322"; c.fillRect(-17, 12, 34, 9);
+    c.fillStyle = "#d5d5d5"; c.fillRect(-14, 14, 8, 5); c.fillRect(7, 14, 8, 5);
+    c.fillStyle = equippedRide === "rocket" ? "#a855f7" : equippedRide === "auto" ? "#2d8a68" : "#ff793f";
     c.fillRect(-12, -15, 24, 28);
-    c.fillStyle = "#ffd45a";
-    c.fillRect(-9, -20, 18, 9);
-    c.fillStyle = "#f3c18d";
-    c.fillRect(-8, -31, 16, 12);
-    c.fillStyle = "#282139";
-    c.fillRect(-10, -34, 20, 6);
-    c.fillStyle = "#fff0c9";
-    c.fillRect(-6, -9, 12, 7);
-    c.fillStyle = "#6bd1ae";
-    c.fillRect(-18, -3, 6, 7);
-    c.fillRect(12, -3, 6, 7);
-    c.fillStyle = braking ? "#ff3b4e" : "#ff6b6b";
-    c.fillRect(-5, 19, 10, 4);
+    c.fillStyle = "#ffd45a"; c.fillRect(-9, -20, 18, 9);
+    c.fillStyle = "#f3c18d"; c.fillRect(-8, -31, 16, 12);
+    c.fillStyle = "#282139"; c.fillRect(-10, -34, 20, 6);
+    c.fillStyle = "#fff0c9"; c.fillRect(-6, -9, 12, 7);
+    c.fillStyle = "#6bd1ae"; c.fillRect(-18, -3, 6, 7); c.fillRect(12, -3, 6, 7);
+    c.fillStyle = braking ? "#ff3b4e" : "#ff6b6b"; c.fillRect(-5, 19, 10, 4);
     c.restore();
   }
 
@@ -1074,30 +1190,42 @@
     const sy = 1 - player.squash * 0.2;
     ctx.scale(sx, sy);
 
-    const grad = ctx.createLinearGradient(0, -24, 0, -115);
-    grad.addColorStop(0, "rgba(255, 238, 168, 0.34)");
+    const beamLen = midnightMode ? -160 : -115;
+    const grad = ctx.createLinearGradient(0, -24, 0, beamLen);
+    grad.addColorStop(0, midnightMode ? "rgba(255, 245, 180, 0.52)" : "rgba(255, 238, 168, 0.34)");
     grad.addColorStop(1, "rgba(255, 238, 168, 0)");
     ctx.fillStyle = grad;
     ctx.beginPath();
-    ctx.moveTo(-8, -24);
-    ctx.lineTo(8, -24);
-    ctx.lineTo(26, -115);
-    ctx.lineTo(-26, -115);
+    ctx.moveTo(-8, -24); ctx.lineTo(8, -24); ctx.lineTo(32, beamLen); ctx.lineTo(-32, beamLen);
     ctx.closePath();
     ctx.fill();
 
+    if (honkRing > 0) {
+      ctx.strokeStyle = `rgba(110, 198, 255, ${honkRing * 2})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, -10, (0.45 - honkRing) * 140 + 18, Math.PI * 1.15, Math.PI * 1.85);
+      ctx.stroke();
+    }
+
+    if (player.shield) {
+      ctx.strokeStyle = "#fff0c9";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(0, -4, 30, 0, Math.PI * 2);
+      ctx.stroke();
+    }
     if (player.mirchi > 0) {
       ctx.strokeStyle = "#7ee0b5";
       ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.arc(0, -4, 30, 0, Math.PI * 2);
+      ctx.arc(0, -4, 34, 0, Math.PI * 2);
       ctx.stroke();
     }
 
     if (player.vehicle === "car") drawCarSprite(ctx, 0, 0);
     else if (player.vehicle === "bike") drawBikeSprite(ctx, 0, 0);
     else drawScooterSprite(ctx, 0, 0, brakeHeld);
-
     ctx.restore();
   }
 
@@ -1105,144 +1233,76 @@
     c.save();
     c.translate(x, y);
     if (type === "cow") {
-      // Detailed top-down spotted cow
-      c.fillStyle = "rgba(15,12,24,0.35)";
-      c.fillRect(-18, -14, 36, 30);
-      // Legs
+      c.fillStyle = "rgba(15,12,24,0.35)"; c.fillRect(-18, -14, 36, 30);
       c.fillStyle = "#d9cbb0";
-      c.fillRect(-17, -14, 6, 8);
-      c.fillRect(11, -14, 6, 8);
-      c.fillRect(-17, 10, 6, 9);
-      c.fillRect(11, 10, 6, 9);
-      // Body
-      c.fillStyle = "#f4ead5";
-      c.fillRect(-18, -12, 36, 24);
-      // Brown/black patches
-      c.fillStyle = "#3b2c2a";
-      c.fillRect(-13, -8, 11, 10);
-      c.fillRect(4, -3, 10, 12);
-      // Head + ears + snout + horns
-      c.fillStyle = "#f4ead5";
-      c.fillRect(-8, -21, 16, 12);
-      c.fillStyle = "#d98f88";
-      c.fillRect(-5, -23, 10, 5);
-      c.fillStyle = "#ffd45a";
-      c.fillRect(-13, -21, 5, 4);
-      c.fillRect(8, -21, 5, 4);
-      // Tail
-      c.fillStyle = "#3b2c2a";
-      c.fillRect(-1, 12, 3, 7);
+      c.fillRect(-17, -14, 6, 8); c.fillRect(11, -14, 6, 8);
+      c.fillRect(-17, 10, 6, 9); c.fillRect(11, 10, 6, 9);
+      c.fillStyle = "#f4ead5"; c.fillRect(-18, -12, 36, 24);
+      c.fillStyle = "#3b2c2a"; c.fillRect(-13, -8, 11, 10); c.fillRect(4, -3, 10, 12);
+      c.fillStyle = "#f4ead5"; c.fillRect(-8, -21, 16, 12);
+      c.fillStyle = "#d98f88"; c.fillRect(-5, -23, 10, 5);
+      c.fillStyle = "#ffd45a"; c.fillRect(-13, -21, 5, 4); c.fillRect(8, -21, 5, 4);
+      c.fillStyle = "#3b2c2a"; c.fillRect(-1, 12, 3, 7);
     } else if (type === "auto") {
-      // Classic Delhi Green-Yellow Auto-Rickshaw
-      c.fillStyle = "rgba(15,12,24,0.45)";
-      c.fillRect(-20, -21, 40, 44);
-      // Wheels
-      c.fillStyle = "#171426";
-      c.fillRect(-3, -23, 6, 7);
-      c.fillRect(-20, 10, 6, 10);
-      c.fillRect(14, 10, 6, 10);
-      // Yellow lower body + green canopy
-      c.fillStyle = "#f6c94e";
-      c.fillRect(-18, -17, 36, 36);
-      c.fillStyle = "#2d8a68";
-      c.fillRect(-16, -6, 32, 22);
-      // Windshield
-      c.fillStyle = "#a8e6cf";
-      c.fillRect(-12, -14, 24, 7);
-      // Headlight & taillights
-      c.fillStyle = "#fff5b8";
-      c.fillRect(-4, -19, 8, 4);
-      c.fillStyle = "#ff4d5a";
-      c.fillRect(-16, 16, 7, 4);
-      c.fillRect(9, 16, 7, 4);
+      c.fillStyle = "rgba(15,12,24,0.45)"; c.fillRect(-20, -21, 40, 44);
+      c.fillStyle = "#171426"; c.fillRect(-3, -23, 6, 7); c.fillRect(-20, 10, 6, 10); c.fillRect(14, 10, 6, 10);
+      c.fillStyle = "#f6c94e"; c.fillRect(-18, -17, 36, 36);
+      c.fillStyle = "#2d8a68"; c.fillRect(-16, -6, 32, 22);
+      c.fillStyle = "#a8e6cf"; c.fillRect(-12, -14, 24, 7);
+      c.fillStyle = "#fff5b8"; c.fillRect(-4, -19, 8, 4);
+      c.fillStyle = "#ff4d5a"; c.fillRect(-16, 16, 7, 4); c.fillRect(9, 16, 7, 4);
     } else if (type === "bus") {
-      // Detailed Red DTC Bus
-      c.fillStyle = "rgba(15,12,24,0.5)";
-      c.fillRect(-26, -35, 52, 72);
-      c.fillStyle = "#d6453a";
-      c.fillRect(-24, -34, 48, 68);
-      // Roof AC pods
-      c.fillStyle = "#e8dfd5";
-      c.fillRect(-14, -14, 28, 12);
-      c.fillRect(-14, 6, 28, 12);
-      // Front & rear windshields + LED board
-      c.fillStyle = "#9ad8ff";
-      c.fillRect(-20, -30, 40, 11);
-      c.fillStyle = "#171426";
-      c.fillRect(-14, -34, 28, 5);
-      c.fillStyle = "#ffd45a";
-      c.fillRect(-10, -33, 20, 3);
-      // Headlights & taillights
-      c.fillStyle = "#fff5b8";
-      c.fillRect(-20, -35, 8, 4);
-      c.fillRect(12, -35, 8, 4);
-      c.fillStyle = "#ff4d5a";
-      c.fillRect(-20, 30, 9, 4);
-      c.fillRect(11, 30, 9, 4);
+      c.fillStyle = "rgba(15,12,24,0.5)"; c.fillRect(-26, -35, 52, 72);
+      c.fillStyle = "#d6453a"; c.fillRect(-24, -34, 48, 68);
+      c.fillStyle = "#e8dfd5"; c.fillRect(-14, -14, 28, 12); c.fillRect(-14, 6, 28, 12);
+      c.fillStyle = "#9ad8ff"; c.fillRect(-20, -30, 40, 11);
+      c.fillStyle = "#171426"; c.fillRect(-14, -34, 28, 5);
+      c.fillStyle = "#ffd45a"; c.fillRect(-10, -33, 20, 3);
+      c.fillStyle = "#fff5b8"; c.fillRect(-20, -35, 8, 4); c.fillRect(12, -35, 8, 4);
+      c.fillStyle = "#ff4d5a"; c.fillRect(-20, 30, 9, 4); c.fillRect(11, 30, 9, 4);
+    } else if (type === "vip") {
+      // White Ambassador/SUV with flashing red-blue beacon!
+      c.fillStyle = "rgba(15,12,24,0.5)"; c.fillRect(-20, -28, 40, 58);
+      c.fillStyle = "#f8f9fa"; c.fillRect(-18, -26, 36, 54);
+      c.fillStyle = "#1f2937"; c.fillRect(-14, -14, 28, 12); c.fillRect(-14, 8, 28, 9);
+      const flash = Math.floor(performance.now() / 90) % 2;
+      c.fillStyle = flash ? "#ff3b4e" : "#3b82f6";
+      c.fillRect(-8, -3, 16, 6);
+    } else if (type === "wrongway") {
+      // Wrong-side E-Rickshaw coming down with bright headlights!
+      c.fillStyle = "#1e3a8a"; c.fillRect(-16, -18, 32, 36);
+      c.fillStyle = "#38bdf8"; c.fillRect(-13, -12, 26, 20);
+      c.fillStyle = "#fff5b8"; c.fillRect(-12, 14, 8, 5); c.fillRect(4, 14, 8, 5);
     } else if (type === "rickshaw") {
-      c.fillStyle = "#243b55";
-      c.fillRect(-16, -18, 32, 34);
-      c.fillStyle = "#4f9da6";
-      c.fillRect(-13, -14, 26, 18);
-      c.fillStyle = "#ffd45a";
-      c.fillRect(-4, 8, 8, 10);
+      c.fillStyle = "#243b55"; c.fillRect(-16, -18, 32, 34);
+      c.fillStyle = "#4f9da6"; c.fillRect(-13, -14, 26, 18);
+      c.fillStyle = "#ffd45a"; c.fillRect(-4, 8, 8, 10);
     } else if (type === "barricade") {
-      c.fillStyle = "#ff793f";
-      c.fillRect(-21, -9, 42, 18);
-      c.fillStyle = "#fff0c9";
-      c.fillRect(-14, -6, 8, 12);
-      c.fillRect(6, -6, 8, 12);
+      c.fillStyle = "#ff793f"; c.fillRect(-21, -9, 42, 18);
+      c.fillStyle = "#fff0c9"; c.fillRect(-14, -6, 8, 12); c.fillRect(6, -6, 8, 12);
     } else if (type === "puddle") {
-      c.fillStyle = "#296894";
-      c.beginPath();
-      c.ellipse(0, 0, 23, 13, 0, 0, Math.PI * 2);
-      c.fill();
-      c.fillStyle = "#4da6db";
-      c.beginPath();
-      c.ellipse(-3, -2, 16, 8, 0, 0, Math.PI * 2);
-      c.fill();
-      c.strokeStyle = "#9ce6ff";
-      c.lineWidth = 2;
-      c.beginPath();
-      c.ellipse(-5, -3, 8, 4, 0, 0, Math.PI);
-      c.stroke();
+      c.fillStyle = "#296894"; c.beginPath(); c.ellipse(0, 0, 23, 13, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = "#4da6db"; c.beginPath(); c.ellipse(-3, -2, 16, 8, 0, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = "#9ce6ff"; c.lineWidth = 2; c.beginPath(); c.ellipse(-5, -3, 8, 4, 0, 0, Math.PI); c.stroke();
     } else if (type === "baraat") {
-      c.fillStyle = "#ff6b9d";
-      c.fillRect(-22, -16, 44, 32);
-      c.fillStyle = "#ffd45a";
-      c.fillRect(-18, -12, 12, 12);
-      c.fillRect(6, -12, 12, 12);
-      c.font = "18px sans-serif";
-      c.textAlign = "center";
-      c.fillText("🥁", 0, 10);
+      c.fillStyle = "#ff6b9d"; c.fillRect(-22, -16, 44, 32);
+      c.fillStyle = "#ffd45a"; c.fillRect(-18, -12, 12, 12); c.fillRect(6, -12, 12, 12);
+      c.font = "18px sans-serif"; c.textAlign = "center"; c.fillText("🥁", 0, 10);
     } else {
-      c.fillStyle = "#171426";
-      c.fillRect(-20, -10, 40, 20);
-      c.fillStyle = "#777184";
-      c.fillRect(-13, -4, 26, 8);
+      c.fillStyle = "#171426"; c.fillRect(-20, -10, 40, 20);
+      c.fillStyle = "#777184"; c.fillRect(-13, -4, 26, 8);
     }
     c.restore();
   }
 
   function drawItemOn(c, type, x, y) {
-    const bgMap = {
-      chai: "#d18b4b",
-      mirchi: "#42a876",
-      bike: "#3b82f6",
-      car: "#10b981",
-      samosa: "#e6a33d"
-    };
+    const bgMap = { chai: "#d18b4b", lassi: "#fff0c9", mirchi: "#42a876", bike: "#3b82f6", car: "#10b981", samosa: "#e6a33d" };
     c.fillStyle = bgMap[type] || "#e6a33d";
-    c.beginPath();
-    c.arc(x, y, 14, 0, Math.PI * 2);
-    c.fill();
-    c.strokeStyle = "#fff0c9";
-    c.lineWidth = 2;
-    c.stroke();
-    c.fillStyle = "#fff0c9";
-    c.font = "14px sans-serif";
-    c.textAlign = "center";
-    const icon = type === "chai" ? "☕" : type === "mirchi" ? "🌶️" : type === "bike" ? "🏍️" : type === "car" ? "🚗" : "▲";
+    c.beginPath(); c.arc(x, y, 14, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = type === "lassi" ? "#7ee0b5" : "#fff0c9"; c.lineWidth = 2; c.stroke();
+    c.fillStyle = type === "lassi" ? "#171426" : "#fff0c9";
+    c.font = "14px sans-serif"; c.textAlign = "center";
+    const icon = type === "chai" ? "☕" : type === "lassi" ? "🥛" : type === "mirchi" ? "🌶️" : type === "bike" ? "🏍️" : type === "car" ? "🚗" : "▲";
     c.fillText(icon, x, y + 5);
   }
 
@@ -1252,7 +1312,7 @@
       const ic = el.getContext("2d");
       ic.clearRect(0, 0, 32, 32);
       ic.save();
-      if (["chai", "samosa", "mirchi", "bike", "car"].includes(iconType)) {
+      if (["chai", "samosa", "lassi", "mirchi", "bike", "car"].includes(iconType)) {
         drawItemOn(ic, iconType, 16, 16);
       } else {
         ic.translate(16, 16);
@@ -1264,14 +1324,30 @@
     });
   }
 
+  function drawWeather() {
+    if (weather === "rain") {
+      ctx.strokeStyle = "rgba(156, 230, 255, 0.35)";
+      ctx.lineWidth = 1.5;
+      for (const r of rainDrops) {
+        ctx.beginPath();
+        ctx.moveTo(r.x, r.y);
+        ctx.lineTo(r.x - 4, r.y + r.l);
+        ctx.stroke();
+      }
+    } else if (weather === "fog" || midnightMode) {
+      ctx.fillStyle = midnightMode ? "rgba(16, 12, 28, 0.25)" : "rgba(210, 220, 235, 0.14)";
+      ctx.fillRect(0, 38, W, H - 38);
+    }
+  }
+
   function drawLocationMapAndBars() {
     const loc = LOCATIONS[currentLocIndex];
     ctx.fillStyle = "#171426";
     ctx.fillRect(0, 0, W, 38);
-    ctx.fillStyle = loc.kerb;
+    ctx.fillStyle = midnightMode ? "#c084fc" : loc.kerb;
     ctx.font = "bold 9px monospace";
     ctx.textAlign = "center";
-    ctx.fillText(`${loc.name} (${Math.floor(score)}m)`, W / 2, 14);
+    ctx.fillText(midnightMode ? `MIDNIGHT OLD DELHI • 2X (${Math.floor(score)}m)` : `${loc.name} (${Math.floor(score)}m)`, W / 2, 14);
 
     const mapX = 24;
     const mapW = W - 48;
@@ -1284,9 +1360,7 @@
     LOCATIONS.forEach((l, i) => {
       const lx = mapX + (i / (LOCATIONS.length - 1)) * mapW;
       ctx.fillStyle = i <= currentLocIndex ? "#7ee0b5" : "#665578";
-      ctx.beginPath();
-      ctx.arc(lx, 26, 3.5, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.beginPath(); ctx.arc(lx, 26, 3.5, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = i === currentLocIndex ? "#fff0c9" : "#9c8ba8";
       ctx.font = "7px monospace";
       ctx.fillText(l.short, lx, 36);
@@ -1311,7 +1385,7 @@
       ctx.fillStyle = "#fff0c9";
       ctx.font = "8px monospace";
       ctx.textAlign = "left";
-      ctx.fillText("HEAT", 12, H - 22);
+      ctx.fillText(player.shield ? "HEAT (🛡)" : "HEAT", 12, H - 22);
       ctx.textAlign = "right";
       const rightLabel = player.vehicle !== "scooter"
         ? `${player.vehicle.toUpperCase()} ${Math.ceil(player.vehicleDist)}m`
@@ -1338,6 +1412,8 @@
     if (state !== "menu" && !(player.invuln > 0 && Math.floor(performance.now() / 80) % 2)) {
       drawPlayer(player.x, player.y);
     }
+
+    drawWeather();
 
     for (const pop of popups) {
       ctx.globalAlpha = Math.max(0, pop.life / pop.maxLife);
@@ -1368,14 +1444,8 @@
   function destroyGame() {
     if (destroyed) return;
     destroyed = true;
-    if (rafId !== null) {
-      cancelAnimationFrame(rafId);
-      rafId = null;
-    }
-    obstacles.length = 0;
-    items.length = 0;
-    particles.length = 0;
-    popups.length = 0;
+    if (rafId !== null) { cancelAnimationFrame(rafId); rafId = null; }
+    obstacles.length = 0; items.length = 0; particles.length = 0; popups.length = 0;
     keysDown.clear();
     if (Audio && Audio.destroy) Audio.destroy();
   }

@@ -28,16 +28,26 @@
       <!-- Main / Pause / Game Over Overlay -->
       <div id="overlay" class="overlay">
         <div class="panel">
-          <div class="mascot" id="overlayMascot">🛵</div>
+          <img id="heroImg" class="hero-img" src="/assets/img/hero-banner.jpg" alt="The Great Samosa Run Delhi" onerror="this.style.display='none'">
+          <div class="mascot hidden" id="overlayMascot">🛵</div>
           <p class="eyebrow" id="overlayEyebrow">DELHI • PEAK TRAFFIC HOURS</p>
           <h1 id="overlayTitle">THE GREAT<br><em>SAMOSA RUN</em></h1>
           <p id="overlayText">Five hungry customers. One brave delivery rider. A whole city standing in your way.</p>
+          <div id="challengeBox" class="challenge-pill">🎯 <span id="challengeText">MISSION: GET 3 CLOSE CALLS</span></div>
           <div id="howtoBox" class="howto">
-            <span>◀ ▶</span> STEER (A/D • SWIPE)<br>
-            <span>🔥</span> BOOST (W/SPACE • HOLD)<br>
-            <small>UTTAM NAGAR → RAJOURI → KAROL BAGH → CP → INDIA GATE</small>
+            <span>◀ ▶</span> STEER • <span>🔥</span> BOOST • <span>📢</span> HONK<br>
+            <small>UTTAM NAGAR → JANAKPURI → RAJOURI → KAROL BAGH → CP → INDIA GATE</small>
+          </div>
+          <div id="tagEntryRow" class="tag-row hidden">
+            <input id="tagInput" class="tag-input" maxlength="3" placeholder="DEL" aria-label="3-letter arcade tag">
+            <button id="saveScoreBtn" class="sub-btn">SAVE RANK</button>
           </div>
           <button id="startBtn" class="start-btn">START DELIVERY <span>➜</span></button>
+          <button id="midnightBtn" class="start-btn midnight-btn hidden">🌙 MIDNIGHT OLD DELHI (2X) <span>➜</span></button>
+          <div id="menuActions" class="sub-actions">
+            <button id="garageBtn" class="sub-btn">🛵 GARAGE (<b id="samosaBankHud">0</b>▲)</button>
+            <button id="ranksBtn" class="sub-btn">🏆 RANKS</button>
+          </div>
           <div id="pauseActions" class="sub-actions hidden">
             <button id="restartBtn" class="sub-btn">↻ RESTART</button>
             <button id="pauseHelpBtn" class="sub-btn">? HELP</button>
@@ -64,17 +74,38 @@
         </div>
       </div>
 
+      <!-- Garage Modal -->
+      <div id="garageOverlay" class="overlay hidden">
+        <div class="panel modal-panel">
+          <p class="eyebrow">SAMOSA GARAGE • <span id="garageBank">0</span> ▲</p>
+          <h2>PICK YOUR <em>RIDE</em></h2>
+          <div id="garageList" class="garage-list"></div>
+          <button id="closeGarageBtn" class="start-btn" style="margin-top:10px">DONE <span>✓</span></button>
+        </div>
+      </div>
+
+      <!-- Leaderboard Modal -->
+      <div id="ranksOverlay" class="overlay hidden">
+        <div class="panel modal-panel">
+          <p class="eyebrow">DELHI TOP RIDERS</p>
+          <h2>LEADER<em>BOARD</em></h2>
+          <div id="ranksList" class="ranks-list"></div>
+          <button id="closeRanksBtn" class="start-btn" style="margin-top:10px">CLOSE <span>➜</span></button>
+        </div>
+      </div>
+
       <!-- Help Modal with In-Game Icons -->
       <div id="helpOverlay" class="overlay hidden">
         <div class="panel modal-panel">
           <p class="eyebrow">RIDER HANDBOOK</p>
           <h2>HOW TO <em>PLAY</em></h2>
           <div class="help-list">
-            <p><b>CONTROLS:</b> Tap ◀/▶, swipe road, or use <code>A/D</code> &amp; Arrows. Hold 🔥 or <code>W/Space</code> to Boost, <code>S/▼</code> to Brake, <code>P</code> to Pause.</p>
+            <p><b>CONTROLS:</b> Tap ◀/▶, swipe road, or use <code>A/D</code> &amp; Arrows. Hold 🔥 or <code>W/Space</code> to Boost, <code>S/▼</code> to Brake, <code>H</code> or 📢 to Honk (scares Cows/Rickshaws!), <code>P</code> to Pause.</p>
             <div class="legend-title">PICKUPS</div>
             <div class="legend-grid">
               <div class="legend-item"><canvas class="legend-icon" data-icon="chai" width="32" height="32"></canvas><span><b>Chai:</b> +Heat &amp; Boost</span></div>
-              <div class="legend-item"><canvas class="legend-icon" data-icon="samosa" width="32" height="32"></canvas><span><b>Samosa:</b> +Score</span></div>
+              <div class="legend-item"><canvas class="legend-icon" data-icon="samosa" width="32" height="32"></canvas><span><b>Samosa:</b> +Score &amp; Bank</span></div>
+              <div class="legend-item"><canvas class="legend-icon" data-icon="lassi" width="32" height="32"></canvas><span><b>Lassi:</b> 1-Hit Shield</span></div>
               <div class="legend-item"><canvas class="legend-icon" data-icon="mirchi" width="32" height="32"></canvas><span><b>Mirchi:</b> Turbo Smash</span></div>
               <div class="legend-item"><canvas class="legend-icon" data-icon="bike" width="32" height="32"></canvas><span><b>Bike:</b> 100m Speed</span></div>
               <div class="legend-item"><canvas class="legend-icon" data-icon="car" width="32" height="32"></canvas><span><b>Car:</b> 100m Armor</span></div>
@@ -83,11 +114,11 @@
             <div class="legend-grid">
               <div class="legend-item"><canvas class="legend-icon" data-icon="auto" width="32" height="32"></canvas><span><b>Auto:</b> Slows lane</span></div>
               <div class="legend-item"><canvas class="legend-icon" data-icon="bus" width="32" height="32"></canvas><span><b>DTC Bus:</b> Wide rig</span></div>
-              <div class="legend-item"><canvas class="legend-icon" data-icon="cow" width="32" height="32"></canvas><span><b>Cow:</b> Holy roadblock</span></div>
-              <div class="legend-item"><canvas class="legend-icon" data-icon="puddle" width="32" height="32"></canvas><span><b>Puddle:</b> Soggy -12 Heat!</span></div>
+              <div class="legend-item"><canvas class="legend-icon" data-icon="cow" width="32" height="32"></canvas><span><b>Cow:</b> Honk to shoo!</span></div>
+              <div class="legend-item"><canvas class="legend-icon" data-icon="puddle" width="32" height="32"></canvas><span><b>Puddle:</b> Soggy -12 Heat</span></div>
               <div class="legend-item"><canvas class="legend-icon" data-icon="baraat" width="32" height="32"></canvas><span><b>Baraat:</b> 1 open lane</span></div>
+              <div class="legend-item"><canvas class="legend-icon" data-icon="vip" width="32" height="32"></canvas><span><b>VIP:</b> Fast convoy!</span></div>
             </div>
-            <p style="margin-top:8px"><b>ROUTE (WEST → CENTRAL):</b> Uttam Nagar → Janakpuri → Rajouri → Karol Bagh → CP → India Gate!</p>
           </div>
           <button id="closeHelpBtn" class="start-btn">GOT IT! <span>✓</span></button>
         </div>
@@ -113,10 +144,11 @@
     </section>
     <section class="controls" aria-label="Touch and arcade controls">
       <button id="leftBtn" class="drive-btn" aria-label="Move left">◀</button>
+      <button id="hornBtn" class="drive-btn horn-btn" aria-label="Honk horn">📢</button>
       <button id="boostBtn" class="drive-btn boost-btn" aria-label="Chai boost">🔥 <span>BOOST</span></button>
       <button id="rightBtn" class="drive-btn" aria-label="Move right">▶</button>
     </section>
-    <footer><span>KEYS: WASD / ARROWS / SPACE</span><span>V2.6 • DELHI EDITION</span></footer>
+    <footer><span>KEYS: WASD / ARROWS / SPACE / H</span><span>V3.0 • DELHI MASALA</span></footer>
   </main>
   <script src="/audio.js"></script>
   <script src="/game.js"></script>
