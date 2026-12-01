@@ -39,12 +39,11 @@ Then open http://localhost:8080. The Go API is deployed as a Vercel Function; th
 {"score": 1250, "deliveries": 3}
 ```
 
-The function validates the payload and returns an acknowledgement. It does **not** store a global leaderboard: Vercel Functions are stateless. The current personal best is stored locally in the player's browser (`localStorage`). Add Vercel KV, Postgres, or another persistent database to support a shared leaderboard.
+The function validates the payload and returns an acknowledgement. It does **not** store a global leaderboard: Vercel Functions are stateless. The current personal best is stored locally in the player's browser (`localStorage`). 
+*Will add Vercel KV, Postgres, or another persistent database to support a shared leaderboard.
 
 ## Controls
 - Tap ◀ / ▶ to change lanes.
 - Swipe left/right on the road to steer.
 - Tap pause to take a chai break.
 
-## Source size
-The hand-written project is intentionally small (well below 2,000 lines). No framework or runtime dependency is required for the game client.
