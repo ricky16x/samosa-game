@@ -7,7 +7,11 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 )
+
+// A slow database must not hold the player's request until the function times out
+var kvClient = &http.Client{Timeout: 4 * time.Second}
 
 type scoreRequest struct {
 	Tag        string `json:"tag"`
@@ -66,7 +70,7 @@ func Handler(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, `{"error":"invalid JSON"}`, http.StatusBadRequest)
 		return
 	}
-	if input.Score < 0 || input.Score > 10000000 || input.Deliveries < 0 || input.Deliveries > 99 {
+	if input.Score < 0 || input.Score > 10000000 || input.Deliveries < 0 || input.Deliveries > 9999 {
 		http.Error(w, `{"error":"score out of range"}`, http.StatusBadRequest)
 		return
 	}
@@ -92,11 +96,14 @@ func fetchKVBoard(kvURL, kvToken string) ([]boardEntry, bool) {
 		return nil, false
 	}
 	req.Header.Set("Authorization", "Bearer "+kvToken)
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil || resp.StatusCode != 200 {
+	resp, err := kvClient.Do(req)
+	if err != nil {
 		return nil, false
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, false
+	}
 
 	var raw struct {
 		Result []string `json:"result"`
@@ -118,15 +125,16 @@ func fetchKVBoard(kvURL, kvToken string) ([]boardEntry, bool) {
 	return entries, true
 }
 
+// GT keeps the higher score when the same tag and delivery count is saved again
 func saveKVScore(kvURL, kvToken string, e boardEntry) {
 	member := e.Tag + ":" + strconv.Itoa(e.Deliveries)
-	u := strings.TrimRight(kvURL, "/") + "/zadd/samosa_board/" + strconv.Itoa(e.Score) + "/" + member
+	u := strings.TrimRight(kvURL, "/") + "/zadd/samosa_board/GT/" + strconv.Itoa(e.Score) + "/" + member
 	req, err := http.NewRequest(http.MethodPost, u, nil)
 	if err != nil {
 		return
 	}
 	req.Header.Set("Authorization", "Bearer "+kvToken)
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := kvClient.Do(req)
 	if err == nil {
 		resp.Body.Close()
 	}

@@ -493,8 +493,8 @@
       let s = 7;
       const r = (n) => { s = (s * 16807) % 2147483647; return s % n; };
       for (let i = 0; i < 260; i++) R(i % 2 ? light : dark, r(242), r(318), 1 + r(3), 1 + r(2));
-      R(dark, 26, 60, 34, 44); R(light, 26, 60, 34, 1);
-      R(dark, 172, 214, 40, 30); R(light, 172, 214, 40, 1);
+      R("#1a143014", 26, 60, 34, 44);
+      R("#1a143014", 172, 214, 40, 30);
       E(dark, 122, 150, 11, 10); E(light, 122, 150, 9, 8); E(dark, 122, 150, 7, 6); R(light, 117, 149, 10, 2);
       [[96, 20], [99, 26], [97, 32], [101, 38], [105, 43], [206, 120], [203, 126], [207, 132], [204, 138]].forEach(([x, y]) => R(dark, x, y, 2, 7));
     }, { outline: false, shadow: false });
@@ -552,5 +552,5 @@
     root.querySelectorAll("img[data-sprite]").forEach((img) => { img.src = url(img.dataset.sprite); });
   }
 
-  window.SamosaSprites = { get, draw, url, hydrate, PAD };
+  window.SamosaSprites = { get, draw, url, hydrate, roadColor: (loc) => ROADS[loc][0] };
 })();

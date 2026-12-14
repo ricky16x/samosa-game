@@ -65,7 +65,7 @@
 
     _syncRealTracks() {
       if (this.realMusicEl && this.realMusicReady) {
-        if (this.musicEnabled) {
+        if (this.musicEnabled && !this.asleep) {
           this.realMusicEl.volume = this.playing && !this.paused ? 0.5 : 0.22;
           if (this.realMusicEl.paused && this.ac) {
             this.realMusicEl.play().catch(() => {});
@@ -75,7 +75,7 @@
         }
       }
       if (this.realTrafficEl && this.realTrafficReady) {
-        if (this.sfxEnabled && this.playing && !this.paused) {
+        if (this.sfxEnabled && this.playing && !this.paused && !this.asleep) {
           this.realTrafficEl.volume = 0.36;
           if (this.realTrafficEl.paused && this.ac) {
             this.realTrafficEl.play().catch(() => {});
@@ -127,6 +127,20 @@
       } catch (e) {
         return false;
       }
+    }
+
+    // Hidden tab or frozen page: go silent, keep everything so it can carry on later
+    sleep() {
+      this.asleep = true;
+      if (this.ac) this.ac.suspend().catch(() => {});
+      this._syncRealTracks();
+    }
+
+    wake() {
+      if (!this.asleep) return;
+      this.asleep = false;
+      if (this.ac) this.ac.resume().catch(() => {});
+      this._syncRealTracks();
     }
 
     setMusic(on) {
@@ -649,33 +663,6 @@
         o.start(t + i * 0.09);
         o.stop(t + i * 0.09 + 0.25);
       });
-    }
-
-    destroy() {
-      if (this.seqTimer) {
-        clearInterval(this.seqTimer);
-        this.seqTimer = null;
-      }
-      if (this.trafficTimer) {
-        clearTimeout(this.trafficTimer);
-        this.trafficTimer = null;
-      }
-      try { if (this.engineOsc) this.engineOsc.stop(); } catch (e) {}
-      try { if (this.rumbleSource) this.rumbleSource.stop(); } catch (e) {}
-      this.engineOsc = null;
-      this.rumbleSource = null;
-      if (this.realMusicEl) {
-        this.realMusicEl.pause();
-        this.realMusicEl.src = "";
-      }
-      if (this.realTrafficEl) {
-        this.realTrafficEl.pause();
-        this.realTrafficEl.src = "";
-      }
-      if (this.ac) {
-        this.ac.close().catch(() => {});
-        this.ac = null;
-      }
     }
   }
 

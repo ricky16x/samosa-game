@@ -11,8 +11,8 @@
 </head>
 <body data-state="menu">
   <svg hidden xmlns="http://www.w3.org/2000/svg">
-    <symbol id="i-left" viewBox="0 0 12 12"><path d="M7 1h2v10H7V9H5V7H3V5h2V3h2z"/></symbol>
-    <symbol id="i-right" viewBox="0 0 12 12"><path d="M5 1H3v10h2V9h2V7h2V5H7V3H5z"/></symbol>
+    <symbol id="i-left" viewBox="0 0 12 12"><path d="M8 1h2v10H8v-1H7V9H6V8H5V7H4V5h1V4h1V3h1V2h1z"/></symbol>
+    <symbol id="i-right" viewBox="0 0 12 12"><path d="M4 1H2v10h2v-1h1V9h1V8h1V7h1V5H7V4H6V3H5V2H4z"/></symbol>
     <symbol id="i-pause" viewBox="0 0 12 12"><path d="M2 1h3v10H2zM7 1h3v10H7z"/></symbol>
     <symbol id="i-horn" viewBox="0 0 12 12"><path d="M1 4h3V3h1V2h1V1h1v10H6v-1H5V9H4V8H1zM8 4h1v4H8zM10 2h1v8h-1z"/></symbol>
     <symbol id="i-boost" viewBox="0 0 12 12"><path d="M5 0h2v2h1v2h1V3h1v2h1v5h-1v1H9v1H3v-1H2v-1H1V6h1V4h1V3h1V2h1zM5 7v1H4v2h4V8H7V6H6v1z"/></symbol>
@@ -29,7 +29,6 @@
     <div class="hud-score">
       <span id="score" class="big-num">0</span>
       <span id="combo" class="combo" hidden></span>
-      <span id="nightTag" class="night-tag" hidden>Night pays double</span>
     </div>
     <div class="heat" id="heat" data-level="hot">
       <img class="heat-icon" data-sprite="samosa" alt="">
@@ -48,7 +47,7 @@
     <div class="drop" id="dropChip"><small>Next drop</small><b id="dropText"></b><i><u id="dropFill"></u></i></div>
     <dl class="keys">
       <div><dt>← →</dt><dd>Change lane</dd></div>
-      <div><dt>Space</dt><dd>Hold to boost</dd></div>
+      <div><dt>Space</dt><dd>Hold to boost<i class="key-boost"><u></u></i></dd></div>
       <div><dt>H</dt><dd>Honk at cows</dd></div>
       <div><dt>↓</dt><dd>Brake</dd></div>
     </dl>
@@ -100,6 +99,7 @@
       <img class="card-pic" data-sprite="chai" alt="">
       <h2 id="pauseTitle">Chai break</h2>
       <p id="pauseText"></p>
+      <p class="mission-line"><small>Mission</small><b id="pauseMission"></b></p>
       <button id="resumeBtn" class="btn btn-go">Resume</button>
       <div class="row">
         <button id="restartBtn" class="btn">Restart</button>
@@ -117,7 +117,7 @@
   <!-- ===== Game over ===== -->
   <section id="overScreen" class="screen veil" aria-labelledby="overTitle" hidden>
     <div class="card">
-      <img id="overArt" class="over-art" src="/assets/img/victory-samosa.jpg" alt="Samosas and chai in front of India Gate" hidden>
+      <img id="overArt" class="over-art" loading="lazy" src="/assets/img/victory-samosa.jpg" alt="Samosas and chai in front of India Gate" hidden>
       <h2 id="overTitle">Gone cold!</h2>
       <p id="overText"></p>
       <div class="final"><span id="finalScore" class="big-num">0</span><small id="finalBest"></small></div>
@@ -126,6 +126,7 @@
         <div><dt>Samosas</dt><dd id="statSam">0</dd></div>
         <div><dt>Best combo</dt><dd id="statCombo">0</dd></div>
       </dl>
+      <p id="overMission" class="over-mission"></p>
       <button id="againBtn" class="btn btn-go">Ride again</button>
       <form id="tagForm" class="tag-row">
         <label for="tagInput">Your tag</label>
@@ -165,7 +166,7 @@
         <tr><th>Pause</th><td>Tap pause</td><td>P or Esc</td></tr>
       </tbody>
     </table>
-    <h3>Grab anything in a glowing ring</h3>
+    <h3>Grab what glows</h3>
     <ul class="legend">
       <li><img data-sprite="samosa" alt=""><span><b>Samosa</b>Points and garage money</span></li>
       <li><img data-sprite="chai" alt=""><span><b>Chai</b>Heat and boost</span></li>
@@ -184,11 +185,12 @@
       <li><img data-sprite="wrongway" alt=""><span><b>E-rickshaw</b>On the wrong side</span></li>
     </ul>
     <h3>Score more</h3>
-    <p class="note">Swerve out at the last moment for a close call: each one raises your combo. Be in the right lane at a drop for a kerbside bonus. Night pays double.</p>
+    <p class="note">Swerve out at the last moment for a close call: each one raises your combo. Be in the right lane at a drop for a bonus. Night pays double.</p>
+    <button id="replayCoachBtn" class="btn replay">Play the guided ride</button>
   </dialog>
 
   <dialog id="contactDlg" aria-labelledby="contactTitle">
-    <header><h2 id="contactTitle">Contact the dev</h2><button class="icon-btn js-close" aria-label="Close"><svg><use href="#i-close"/></svg></button></header>
+    <header><h2 id="contactTitle">Say hello</h2><button class="icon-btn js-close" aria-label="Close"><svg><use href="#i-close"/></svg></button></header>
     <p class="note">Found a bug, or want your part of Delhi in the game?</p>
     <div class="stack">
       <a class="btn" href="mailto:rounakdey_1@proton.me?subject=The%20Great%20Samosa%20Run%20Feedback">Email</a>

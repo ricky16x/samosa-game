@@ -1,49 +1,54 @@
 # The Great Samosa Run 🛵
 
-A tiny retro-pixel arcade game set in Delhi. Dodge autos, cows, buses and potholes, collect samosas and chai, and keep your delivery hot.
+A pixel-art arcade game set in Delhi. Dodge autos, cows, buses and baraats, grab samosas and chai, and deliver while your box is still hot.
 
-## Features
-- Top-down endless traffic runner
-- Mobile touch controls: on-screen left/right buttons and swipe steering
-- Three lanes, increasing speed, collision/invulnerability, heat meter
-- Chai boosts heat; extra samosas award points
-- Five-delivery win condition, local personal best, pause and sound toggle
-- Go serverless API at `/api/score` for validating a score submission
+## How it plays
+- Endless three-lane run from Uttam Nagar to India Gate, then overtime. It gets faster as you score.
+- The heat bar is your life. It cools all the time and drops when you crash. Chai and deliveries warm it up.
+- Pickups sit in glowing rings. Anything without a ring is a hazard.
+- Traffic is checked before it appears, so there is always a way through.
+- The first run is a short guided ride. Replay it from How to play.
+- Missions pay samosas, which buy rides in the garage.
+
+## Controls
+| | Touch | Keyboard |
+|---|---|---|
+| Change lane | Swipe, or tap a side | ← → or A D |
+| Boost | Hold Boost | Hold Space, ↑ or W |
+| Honk (moves cows and rickshaws) | Tap Honk | H |
+| Brake | Hold a finger low on the road | Hold ↓ or S |
+| Pause | Pause button | P or Esc |
+| Sound effects | Pause menu | M |
+
+## Files
+- `index.html`, `style.css`: screens and HUD
+- `game.js`: rules, drawing, input
+- `sprites.js`: all in-game pixel art, drawn in code
+- `audio.js`: music and sound effects, generated in the browser
+- `api/score.go`: leaderboard function
+- `assets/`: title and results artwork, fonts
+
+There is no framework and no build step.
 
 ## Run locally
-The game frontend is static. From this directory:
-
 ```bash
 go run ./local.go
 ```
 
-Or use any static file server. For example:
-
-```bash
-python3 -m http.server 8080
-```
-
-Then open http://localhost:8080. The Go API is deployed as a Vercel Function; the static game can be tested without it.
+Or use any static file server, for example `python3 -m http.server 8080`. Then open http://localhost:8080. The leaderboard function only runs on Vercel. Without it, Ranks shows the best runs on your device.
 
 ## Deploy to Vercel
-1. Push this folder to a GitHub repository.
-2. Import the repository in Vercel.
-3. Use the project root as the root directory. No build command is needed.
-4. Deploy. Vercel serves `index.html`, `style.css`, and `game.js` as static assets and builds `api/score.go` as a Go Function.
-5. Open the deployment URL on a phone. Add it to your home screen for an app-like experience.
+1. Push this folder to GitHub and import the repository in Vercel.
+2. Use the project root as the root directory. No build command is needed.
+3. Optional: to share one leaderboard between all players, connect a Redis (Upstash) store so that `KV_REST_API_URL` and `KV_REST_API_TOKEN` are set.
 
 ## API
-`POST /api/score`
+`GET /api/score` returns the top 10. `shared` is `false` when no store is connected.
+
+`POST /api/score` checks a score and, when a store is connected, saves it:
 
 ```json
-{"score": 1250, "deliveries": 3}
+{"tag": "DEL", "score": 1250, "deliveries": 3}
 ```
 
-The function validates the payload and returns an acknowledgement. It does **not** store a global leaderboard: Vercel Functions are stateless. The current personal best is stored locally in the player's browser (`localStorage`). 
-*Will add Vercel KV, Postgres, or another persistent database to support a shared leaderboard.
-
-## Controls
-- Tap ◀ / ▶ to change lanes.
-- Swipe left/right on the road to steer.
-- Tap pause to take a chai break.
-
+Best score, samosas, rides and settings are stored in the player's browser.
