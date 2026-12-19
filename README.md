@@ -1,6 +1,6 @@
 # The Great Samosa Run 🛵
 
-A pixel-art arcade game set in Delhi. Dodge autos, cows, buses and baraats, grab samosas and chai, and deliver while your box is still hot.
+An arcade game set in Delhi, drawn in the style of hand-painted street signs. Dodge autos, cows, buses and baraats, grab samosas and chai, and deliver while your box is still hot.
 
 ## How it plays
 - Endless three-lane run from Uttam Nagar to India Gate, then overtime. It gets faster as you score.
@@ -21,25 +21,29 @@ A pixel-art arcade game set in Delhi. Dodge autos, cows, buses and baraats, grab
 | Sound effects | Pause menu | M |
 
 ## Files
-- `index.html`, `style.css`: screens and HUD
-- `game.js`: rules, drawing, input
-- `sprites.js`: all in-game pixel art, drawn in code
-- `audio.js`: music and sound effects, generated in the browser
+- `index.html`: screens and HUD
+- `src/game.ts`: rules, drawing, input
+- `src/data.ts`: districts, rides, missions, traffic, and the types they use
+- `src/sprites.ts`: all in-game vector art, drawn in code
+- `src/audio.ts`: music and sound effects, generated in the browser
+- `src/storage.ts`: saved scores and settings
+- `src/style.css`: the look
+- `public/assets/`: title and results artwork, fonts
 - `api/score.go`: leaderboard function
-- `assets/`: title and results artwork, fonts
 
-There is no framework and no build step.
+TypeScript, built with Vite. There is no framework, and nothing is loaded at runtime except the game itself.
 
 ## Run locally
 ```bash
-go run ./local.go
+npm install
+npm run dev
 ```
 
-Or use any static file server, for example `python3 -m http.server 8080`. Then open http://localhost:8080. The leaderboard function only runs on Vercel. Without it, Ranks shows the best runs on your device.
+`npm run build` type-checks and writes the finished site to `dist/`. Serve that with `npm run preview` or `go run ./local.go`. The leaderboard function only runs on Vercel. Without it, Ranks shows the best runs on your device.
 
 ## Deploy to Vercel
 1. Push this folder to GitHub and import the repository in Vercel.
-2. Use the project root as the root directory. No build command is needed.
+2. Use the project root as the root directory. `vercel.json` sets the build command and output folder.
 3. Optional: to share one leaderboard between all players, connect a Redis (Upstash) store so that `KV_REST_API_URL` and `KV_REST_API_TOKEN` are set.
 
 ## API
